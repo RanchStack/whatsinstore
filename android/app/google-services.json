@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1083130174163",
+    "project_id": "dmit2504-1242-dclarke",
+    "storage_bucket": "dmit2504-1242-dclarke.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1083130174163:android:2333c17bef104b5da01226",
+        "android_client_info": {
+          "package_name": "com.example.week_07_firebase"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAr6UbMEQrDemJ_6Mv3JPmgo78DvMfYyqk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1083130174163:android:3eca78cdbb8e520da01226",
+        "android_client_info": {
+          "package_name": "com.example.whats_in_store_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAr6UbMEQrDemJ_6Mv3JPmgo78DvMfYyqk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
