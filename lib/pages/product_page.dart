@@ -1,63 +1,73 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/request_controller.dart';
-import 'package:whats_in_store_app/models/product.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/pages/stock_update_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
-import 'package:whats_in_store_app/utils/to_title_case.dart';
+import 'package:whats_in_store_app/utils/dates.dart';
+import 'package:whats_in_store_app/widgets/product_image.dart';
 
-class ProductPage extends StatelessWidget {
+class ProductPage extends StatefulWidget {
   const ProductPage({super.key});
 
   static const routeName = 'product';
 
-  requestStockUpdate(
-    BuildContext context,
-    RequestProvider requestProvider,
-    Product product,
-    UserProvider userProvider,
-  ) async {
-    final controller = RequestController.instance;
-    String requestMessage =
-        'You already have a pending request for this product.';
+  @override
+  State<ProductPage> createState() => _ProductPageState();
+}
 
-    String userId = userProvider.userId!;
+class _ProductPageState extends State<ProductPage> {
+  @override
+  void initState() {
+    super.initState();
+    _loadMyRequest();
+  }
 
-    bool userHasRequest = await controller.userHasRequest(product.id!, userId);
-
-    if (userHasRequest == false) {
-      await requestProvider.addRequest(product, userId);
-      if (context.mounted) {
-        final request = requestProvider.userRequest;
-        product.isRequested = true;
-        context.read<ProductProvider>().setProduct(product, request);
-      }
-      requestMessage = 'Your request for stock update has been submitted.';
-    }
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(requestMessage), duration: Duration(seconds: 3)),
+  /// Arriving from search, we don't know yet whether this user has asked for a check.
+  Future<void> _loadMyRequest() async {
+    final products = context.read<ProductProvider>();
+    final userId = context.read<UserProvider>().userId;
+    final listing = products.product;
+    if (listing == null || userId == null || products.request != null) return;
+    try {
+      final request = await RequestController.instance.getOpenRequest(
+        listing,
+        userId,
       );
+      if (mounted && request != null) products.setRequest(request);
+    } catch (_) {
+      // Not critical: the request button still works and reports duplicates.
     }
+  }
+
+  Future<void> _requestStockUpdate(Listing listing) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final products = context.read<ProductProvider>();
+    String message;
+    try {
+      final request = await context.read<RequestProvider>().addRequest(listing);
+      products.setRequest(request);
+      message = 'Your request for a stock check has been sent.';
+    } on AlreadyRequestedException {
+      message = 'You already have a pending request for this product.';
+    } catch (e) {
+      message = 'Could not send request: $e';
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final requestProvider = Provider.of<RequestProvider>(
-      context,
-      listen: false,
-    );
-    final userProvider = Provider.of<UserProvider>(context, listen: false);
-
-    final product = context.watch<ProductProvider>().product;
+    final listing = context.watch<ProductProvider>().product;
     final request = context.watch<ProductProvider>().request;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Product Page'),
+        title: const Text('Product'),
         actions: [
           IconButton(
             icon: const Icon(Icons.home),
@@ -68,319 +78,110 @@ class ProductPage extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        tooltip: 'Update stock',
         onPressed: () {
-          if (product != null) {
-            Navigator.pushNamed(
-              context,
-              StockUpdatePage.routeName,
-              arguments: product,
-            );
-          } else {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('No product selected.')));
+          if (listing != null) {
+            Navigator.pushNamed(context, StockUpdatePage.routeName);
           }
         },
         child: const Icon(Icons.edit),
       ),
       body:
-          product == null
-              ? Center(child: Text('No Product Selected'))
+          listing == null
+              ? const Center(child: Text('No Product Selected'))
               : SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 80),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Center(
-                      child: Text(
-                        toTitleCase(product.name),
-                        style: TextStyle(fontSize: 32.0),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          listing.name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 32.0),
+                        ),
                       ),
                     ),
                     Center(
-                      child:
-                          product.image != null
-                              ? Container(
-                                width: 200.0,
-                                height: 200.0,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.rectangle,
-                                  borderRadius: BorderRadius.circular(16.0),
-                                  image: DecorationImage(
-                                    image: NetworkImage(product.image!),
-                                    fit: BoxFit.cover,
-                                  ),
-                                  border: Border.all(
-                                    color: Colors.teal.shade900,
-                                    width: 4.0,
-                                  ),
+                      child: ProductImage(
+                        url: listing.imageUrl,
+                        size: 200,
+                        bordered: true,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    request != null
+                        ? Container(
+                          width: double.infinity,
+                          color: Colors.greenAccent,
+                          padding: const EdgeInsets.all(11.0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.query_stats,
+                                size: 40.0,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 16.0),
+                              Text(
+                                'Requested On: ${formatDate(request.createdAt)}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
                                 ),
-                              )
-                              : Icon(
-                                Icons.image,
-                                size: 200,
-                                color: Colors.teal.shade900,
                               ),
-                    ),
-                    Center(
-                      child:
-                          request != null
-                              ? Column(
-                                children: [
-                                  Container(
-                                    width: double.infinity,
-                                    color: Colors.greenAccent,
-                                    padding: EdgeInsets.all(11.0),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.query_stats,
-                                          size: 40.0,
-                                          color: Colors.white,
-                                        ),
-                                        SizedBox(width: 16.0),
-                                        Text(
-                                          'Requested On: ${request.createdDate.toString().split(' ')[0]}',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
-                                          ),
-                                        ),
-                                        SizedBox(width: 16.0),
-                                        IconButton(
-                                          onPressed: () async {
-                                            await requestStockUpdate(
-                                              context,
-                                              requestProvider,
-                                              product,
-                                              userProvider,
-                                            );
-                                          },
-                                          icon: Icon(Icons.add_alert),
-                                          color: Colors.white,
-                                          iconSize: 34.0,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              )
-                              : Column(
-                                children: [
-                                  SizedBox(height: 12),
-                                  ElevatedButton(
-                                    onPressed: () async {
-                                      await requestStockUpdate(
-                                        context,
-                                        requestProvider,
-                                        product,
-                                        userProvider,
-                                      );
-                                    },
-                                    child: const Text('Request Stock Update'),
-                                  ),
-                                  SizedBox(height: 12),
-                                ],
-                              ),
-                    ),
+                            ],
+                          ),
+                        )
+                        : Center(
+                          child: ElevatedButton(
+                            onPressed: () => _requestStockUpdate(listing),
+                            child: const Text('Request Stock Check'),
+                          ),
+                        ),
                     Padding(
-                      padding: EdgeInsets.all(16.0),
+                      padding: const EdgeInsets.all(16.0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Text(
-                                'Store:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  toTitleCase(product.store),
-                                  style: TextStyle(fontSize: 20.0),
-                                  softWrap: true,
-                                  overflow: TextOverflow.visible,
-                                ),
-                              ),
-                            ],
+                          _Detail('Store', listing.storeName),
+                          _Detail('Address', listing.storeAddress),
+                          _Detail('City', listing.storeCity),
+                          const SizedBox(height: 10),
+                          _Detail('Brand', listing.brand),
+                          _Detail('Description', listing.description),
+                          const SizedBox(height: 10),
+                          _Detail('Size', listing.size),
+                          _Detail('Color', listing.color),
+                          _Detail('Flavor', listing.flavor),
+                          const SizedBox(height: 10),
+                          _Detail(
+                            'Price',
+                            listing.price != null
+                                ? '\$ ${listing.price!.toStringAsFixed(2)}'
+                                : null,
                           ),
+                          _Detail('Stock Level', listing.stockLevel?.label),
+                          _Detail('Quantity', listing.quantity?.toString()),
+                          const SizedBox(height: 30),
                           Row(
                             children: [
-                              Text(
-                                'City:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                toTitleCase(product.city),
-                                style: TextStyle(fontSize: 20.0),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Text(
-                                'Brand:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                product.brand != null
-                                    ? toTitleCase(product.brand!)
-                                    : '',
-                                style: TextStyle(fontSize: 20.0),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Description: ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  product.description != null
-                                      ? product.description!
-                                      : '',
-                                  style: TextStyle(fontSize: 20.0),
-                                  softWrap: true,
-                                  overflow: TextOverflow.visible,
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Text(
-                                'Size:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                product.size != null
-                                    ? toTitleCase(product.size!)
-                                    : '',
-                                style: TextStyle(fontSize: 20.0),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Text(
-                                'Color:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                product.color != null
-                                    ? toTitleCase(product.color!)
-                                    : '',
-                                style: TextStyle(fontSize: 20.0),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Text(
-                                'Flavor:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                product.flavor != null
-                                    ? toTitleCase(product.flavor!)
-                                    : '',
-                                style: TextStyle(fontSize: 20.0),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Text(
-                                'Price:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                product.price != null
-                                    ? '\$ ${product.price!.toStringAsFixed(2)}'
-                                    : '',
-                                style: TextStyle(fontSize: 20.0),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Text(
-                                'Stock Level:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                product.stockLevel != null
-                                    ? toTitleCase(product.stockLevel!)
-                                    : '',
-                                style: TextStyle(fontSize: 20.0),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Text(
-                                'Quantity:  ',
-                                style: TextStyle(
-                                  fontSize: 20.0,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                product.quantity != null
-                                    ? product.quantity.toString()
-                                    : '',
-                                style: TextStyle(fontSize: 20.0),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 70),
-                          Row(
-                            children: [
-                              Text(
+                              const Text(
                                 'Last Updated:  ',
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
-                              Text(
-                                product.lastUpdated.toLocal().toString().split(
-                                  ' ',
-                                )[0],
-                              ),
+                              Text(timeAgo(listing.lastUpdated)),
+                              if (listing.isOfficial) ...[
+                                const SizedBox(width: 8),
+                                const Chip(
+                                  avatar: Icon(Icons.verified, size: 18),
+                                  label: Text('From the store'),
+                                ),
+                              ],
                             ],
                           ),
                         ],
@@ -389,6 +190,29 @@ class ProductPage extends StatelessWidget {
                   ],
                 ),
               ),
+    );
+  }
+}
+
+class _Detail extends StatelessWidget {
+  final String label;
+  final String? value;
+
+  const _Detail(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$label:  ',
+          style: const TextStyle(fontSize: 20.0, fontWeight: FontWeight.bold),
+        ),
+        Expanded(
+          child: Text(value ?? '', style: const TextStyle(fontSize: 20.0)),
+        ),
+      ],
     );
   }
 }

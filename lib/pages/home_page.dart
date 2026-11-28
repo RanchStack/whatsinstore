@@ -1,8 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_ui_auth/firebase_ui_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:whats_in_store_app/models/product_update_request.dart';
+import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
 import 'package:whats_in_store_app/pages/search_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
@@ -20,8 +19,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  List<ProductUpdateRequest> _userRequests = [];
+  List<ListingRequest> _userRequests = [];
   bool isLoading = true;
+  String? _loadError;
 
   @override
   void initState() {
@@ -36,9 +36,11 @@ class _HomePageState extends State<HomePage> {
       listen: false,
     );
 
-    if (FirebaseAuth.instance.currentUser != null) {
+    try {
       await userProvider.setProfile();
       await requestProvider.fetchUserRequests(userProvider.userId!);
+    } catch (e) {
+      _loadError = 'Could not load your account: $e';
     }
 
     if (mounted) {
@@ -49,10 +51,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _deleteRequest() async {
-    if (context.mounted) {
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Stock update request was deleted'),
+          content: Text('Request cancelled'),
           duration: Duration(seconds: 3),
         ),
       );
@@ -74,8 +76,40 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
+    if (_loadError != null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_loadError!, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      isLoading = true;
+                      _loadError = null;
+                    });
+                    _initializeData();
+                  },
+                  child: const Text('Try again'),
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  onPressed: () => supabase.auth.signOut(),
+                  child: const Text('Sign out'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Home Page')),
+      appBar: AppBar(title: const Text("What's In Store")),
       body: Column(
         children: [
           Padding(
@@ -114,7 +148,13 @@ class _HomePageState extends State<HomePage> {
                 ),
                 Column(
                   mainAxisAlignment: MainAxisAlignment.start,
-                  children: [SignOutButton()],
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => userProvider.signOut(),
+                      icon: const Icon(Icons.logout),
+                      label: const Text('Sign out'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -171,7 +211,7 @@ class _HomePageState extends State<HomePage> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Text(
-                      'Your Stock Update Requests',
+                      'Your Stock Check Requests',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -187,7 +227,7 @@ class _HomePageState extends State<HomePage> {
                 _userRequests.isEmpty
                     ? Center(
                       child: Center(
-                        child: const Text("no stock updates requested"),
+                        child: const Text('No stock checks requested'),
                       ),
                     )
                     : Padding(
@@ -195,11 +235,11 @@ class _HomePageState extends State<HomePage> {
                       child: ListView.builder(
                         itemCount: _userRequests.length,
                         itemBuilder: (context, index) {
-                          final ProductUpdateRequest requestWithProduct =
+                          final ListingRequest requestWithProduct =
                               _userRequests[index];
 
                           return RequestTile(
-                            product: requestWithProduct,
+                            item: requestWithProduct,
                             onRequestDeleted: () async {
                               await _deleteRequest();
                             },
@@ -215,43 +255,88 @@ class _HomePageState extends State<HomePage> {
 }
 
 void _showEditUsernameDialog(BuildContext context) {
-  TextEditingController usernameController = TextEditingController();
-  final userProfile =
-      Provider.of<UserProvider>(context, listen: false).userProfile;
-
-  usernameController.text = userProfile?.username ?? '';
-
+  final userProvider = Provider.of<UserProvider>(context, listen: false);
   showDialog(
     context: context,
-    builder: (BuildContext context) {
-      return AlertDialog(
-        title: Text("Edit Username"),
-        content: TextField(
-          controller: usernameController,
-          decoration: InputDecoration(hintText: 'Enter new username'),
-        ),
-        actions: <Widget>[
-          TextButton(
-            child: Text('Cancel'),
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-          ),
-          TextButton(
-            child: Text('Save'),
-            onPressed: () {
-              final newUsername = usernameController.text;
-              if (newUsername.isNotEmpty) {
-                Provider.of<UserProvider>(
-                  context,
-                  listen: false,
-                ).updateDisplayName(newUsername);
-              }
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
-      );
-    },
+    builder: (BuildContext context) => _EditUsernameDialog(userProvider),
   );
+}
+
+class _EditUsernameDialog extends StatefulWidget {
+  const _EditUsernameDialog(this.userProvider);
+
+  final UserProvider userProvider;
+
+  @override
+  State<_EditUsernameDialog> createState() => _EditUsernameDialogState();
+}
+
+class _EditUsernameDialogState extends State<_EditUsernameDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = widget.userProvider.userProfile;
+    _controller = TextEditingController(text: profile?.username ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.userProvider.updateUsername(_controller.text);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      final taken = e.toString().contains('23505');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = taken ? 'That username is taken' : 'Could not save: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit Username'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: 'Enter new username',
+            errorText: _error,
+          ),
+          validator: validateUsername,
+          onFieldSubmitted: (_) => _save(),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _saving ? null : _save,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
 }

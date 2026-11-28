@@ -1,119 +1,80 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:whats_in_store_app/models/product_update_request.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
-import 'package:whats_in_store_app/utils/to_title_case.dart';
+import 'package:whats_in_store_app/utils/dates.dart';
+import 'package:whats_in_store_app/widgets/product_image.dart';
 
 class ProductTile extends StatelessWidget {
-  final ProductUpdateRequest productUpdateRequest;
+  final Listing listing;
 
-  const ProductTile({required this.productUpdateRequest, super.key});
+  const ProductTile({required this.listing, super.key});
 
   @override
   Widget build(BuildContext context) {
-    List<Widget> attributes = [];
-    if (productUpdateRequest.product.color != null) {
-      attributes.add(
-        Text(
-          'color: ${productUpdateRequest.product.color != null ? toTitleCase(productUpdateRequest.product.color!) : null}',
-        ),
-      );
-    }
-    if (productUpdateRequest.product.size != null) {
-      attributes.add(
-        Text(
-          'size: ${productUpdateRequest.product.size != null ? toTitleCase(productUpdateRequest.product.size!) : null}',
-        ),
-      );
-    }
-    if (productUpdateRequest.product.flavor != null) {
-      attributes.add(
-        Text(
-          'flavor: ${productUpdateRequest.product.flavor != null ? toTitleCase(productUpdateRequest.product.flavor!) : null}',
-        ),
-      );
-    }
+    final attributes = <Widget>[
+      if (listing.color != null) Text('color: ${listing.color}'),
+      if (listing.size != null) Text('size: ${listing.size}'),
+      if (listing.flavor != null) Text('flavor: ${listing.flavor}'),
+    ];
 
-    return Consumer<ProductProvider>(
-      // Add Consumer to listen for changes
-      builder: (context, productProvider, child) {
-        return GestureDetector(
-          onTap: () async {
-            if (context.mounted) {
-              productProvider.setProduct(
-                productUpdateRequest.product,
-                productUpdateRequest.request,
-              );
-              Navigator.pushNamed(context, ProductPage.routeName);
-            }
-          },
-          child: Card(
-            elevation: 4.0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(8.0),
-              child: Row(
-                children: [
-                  Icon(Icons.image, size: 85, color: Colors.teal.shade900),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          toTitleCase(productUpdateRequest.product.name),
-                          style: const TextStyle(fontSize: 18),
-                        ),
-                        attributes.isNotEmpty
-                            ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ...attributes,
-                                attributes.length == 1
-                                    ? SizedBox(height: 20)
-                                    : SizedBox(),
-                              ],
-                            )
-                            : const SizedBox(height: 40),
-                      ],
+    return GestureDetector(
+      onTap: () {
+        context.read<ProductProvider>().setProduct(listing);
+        Navigator.pushNamed(context, ProductPage.routeName);
+      },
+      child: Card(
+        elevation: 4.0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        child: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Row(
+            children: [
+              ProductImage(url: listing.imageUrl, size: 85),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(listing.name, style: const TextStyle(fontSize: 18)),
+                    Text(
+                      '${listing.storeName}, ${listing.storeCity}',
+                      style: const TextStyle(color: Colors.black54),
                     ),
-                  ),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      productUpdateRequest.product.isRequested
-                          ? Container(
-                            padding: EdgeInsets.all(1),
-                            decoration: BoxDecoration(
-                              color: Colors.greenAccent,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Icon(
-                              Icons.query_stats,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                          )
-                          : SizedBox(height: 25),
-                      SizedBox(height: 30),
-                      Text(
-                        'Updated: ${productUpdateRequest.product.lastUpdated.toLocal().toString().split(' ')[0]}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
+                    ...attributes,
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  listing.isRequested
+                      ? Container(
+                        key: const ValueKey('requested-badge'),
+                        padding: const EdgeInsets.all(1),
+                        decoration: BoxDecoration(
+                          color: Colors.greenAccent,
+                          borderRadius: BorderRadius.circular(5),
                         ),
-                      ),
-                    ],
+                        child: const Icon(
+                          Icons.query_stats,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      )
+                      : const SizedBox(height: 25),
+                  const SizedBox(height: 30),
+                  Text(
+                    'Updated: ${formatDate(listing.lastUpdated)}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

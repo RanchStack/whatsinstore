@@ -1,7 +1,8 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:whats_in_store_app/config/env.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
 import 'package:whats_in_store_app/pages/home_page.dart';
@@ -12,7 +13,6 @@ import 'package:whats_in_store_app/pages/stock_update_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
-import 'firebase_options.dart';
 
 late final List<CameraDescription> globalCameras;
 
@@ -24,7 +24,11 @@ void main() async {
     globalCameras = [];
   }
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Supabase.initialize(
+    url: Env.supabaseUrl,
+    publishableKey: Env.supabasePublishableKey,
+  );
+
   runApp(
     MultiProvider(
       providers: [
@@ -61,7 +65,7 @@ class MainApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'WhatsinStore',
+      title: "What's In Store",
       theme: ThemeData(
         scaffoldBackgroundColor: colorScheme.surface,
         textTheme: ThemeData.light().textTheme.apply(
@@ -123,17 +127,13 @@ class MainApp extends StatelessWidget {
             page = MaterialPageRoute(builder: (context) => const SearchPage());
             break;
           case ResultsPage.routeName:
-            page = MaterialPageRoute(
-              builder: (context) => ResultsPage(),
-            );
+            page = MaterialPageRoute(builder: (context) => ResultsPage());
             break;
           case ProductPage.routeName:
             page = MaterialPageRoute(builder: (context) => ProductPage());
             break;
           case StockUpdatePage.routeName:
-            page = MaterialPageRoute(
-              builder: (context) => StockUpdatePage(),
-            );
+            page = MaterialPageRoute(builder: (context) => StockUpdatePage());
             break;
         }
 

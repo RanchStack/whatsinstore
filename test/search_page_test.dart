@@ -59,21 +59,4 @@ void main() {
       expect(find.text('Active Request'), findsOneWidget);
     });
   });
-
-  // group('Search functionality returns correct products', () {
-  //   setUp(() {
-  //     app = ChangeNotifierProvider(
-  //       create: (context) => ProductProvider(),
-  //       child: MaterialApp(home: SearchPage()),
-  //     );
-  //   });
-  //   testWidgets('Search without filter returns all products', (
-  //     WidgetTester tester,
-  //   ) async {
-  //     await tester.pumpWidget(app);
-
-  //     await tester.tap(find.byType(ElevatedButton));
-  //     await tester.pump();
-  //   });
-  // });
 }

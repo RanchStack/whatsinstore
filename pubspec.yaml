@@ -9,26 +9,17 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  camera: ^0.11.1
-  firebase_core: ^3.12.1
-  firebase_auth: ^5.5.1
-  firebase_ui_auth: ^1.16.1
+  camera: ^0.12.2
   provider: ^6.1.4
-  cloud_firestore: ^5.6.5
-  firebase_storage: ^12.4.4
   path_provider: ^2.1.5
+  supabase_flutter: ^2.18.3
 
 dev_dependencies:
-  mockito: ^5.4.5
-  build_runner: ^2.4.15
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
   integration_test:
     sdk: flutter
-
-dependency_overrides:
-  analyzer: ^6.2.0
 
 flutter:
   uses-material-design: true

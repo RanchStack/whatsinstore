@@ -10,7 +10,7 @@ class StockUpdatePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Stock Update Page'),
+        title: const Text('Update Stock'),
         actions: [
           IconButton(
             icon: const Icon(Icons.home),

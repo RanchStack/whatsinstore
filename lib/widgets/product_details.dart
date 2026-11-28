@@ -2,12 +2,20 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/main.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/product.dart';
+import 'package:whats_in_store_app/models/stock_level.dart';
+import 'package:whats_in_store_app/models/store.dart';
 import 'package:whats_in_store_app/pages/camera_page.dart';
 import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
+import 'package:whats_in_store_app/providers/user_provider.dart';
+import 'package:whats_in_store_app/utils/text.dart';
+import 'package:whats_in_store_app/widgets/store_picker.dart';
 
+/// Form for adding a product ([isUpdate] false) or reporting stock for the
+/// selected listing ([isUpdate] true).
 class ProductDetails extends StatefulWidget {
   final bool isUpdate;
 
@@ -19,8 +27,6 @@ class ProductDetails extends StatefulWidget {
 
 class _ProductDetailsState extends State<ProductDetails> {
   final _nameController = TextEditingController();
-  final _storeController = TextEditingController();
-  final _cityController = TextEditingController();
   final _brandController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _sizeController = TextEditingController();
@@ -31,36 +37,49 @@ class _ProductDetailsState extends State<ProductDetails> {
 
   final _formKey = GlobalKey<FormState>();
 
-  Product? _product;
-  String? _selectedStockLevel = '';
+  Listing? _listing;
+  Store? _store;
+  StockLevel? _stockLevel;
   String? _errorMessage;
-  XFile? imageFile;
+  XFile? _imageFile;
+  bool _saving = false;
+
+  /// Product details can be changed by whoever added the product.
+  bool get _canEditDetails {
+    if (!widget.isUpdate) return true;
+    final userId = context.read<UserProvider>().userId;
+    return userId != null && _listing?.createdBy == userId;
+  }
 
   @override
   void initState() {
     super.initState();
-    _product = Provider.of<ProductProvider>(context, listen: false).product;
+    if (!widget.isUpdate) return;
 
-    if (_product != null) {
-      _nameController.text = _product!.name;
-      _storeController.text = _product!.store;
-      _cityController.text = _product!.city;
-      _brandController.text = _product!.brand ?? '';
-      _descriptionController.text = _product!.description ?? '';
-      _sizeController.text = _product!.size ?? '';
-      _colorController.text = _product!.color ?? '';
-      _flavorController.text = _product!.flavor ?? '';
-      _priceController.text = _product!.price?.toStringAsFixed(2) ?? '';
-      _quantityController.text = _product!.quantity?.toString() ?? '';
-      _selectedStockLevel = _product!.stockLevel ?? '';
-    }
+    final listing = context.read<ProductProvider>().product;
+    _listing = listing;
+    if (listing == null) return;
+
+    _store = Store(
+      id: listing.storeId,
+      name: listing.storeName,
+      city: listing.storeCity,
+      address: listing.storeAddress,
+    );
+    _nameController.text = listing.name;
+    _brandController.text = listing.brand ?? '';
+    _descriptionController.text = listing.description ?? '';
+    _sizeController.text = listing.size ?? '';
+    _colorController.text = listing.color ?? '';
+    _flavorController.text = listing.flavor ?? '';
+    _priceController.text = listing.price?.toStringAsFixed(2) ?? '';
+    _quantityController.text = listing.quantity?.toString() ?? '';
+    _stockLevel = listing.stockLevel;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _storeController.dispose();
-    _cityController.dispose();
     _brandController.dispose();
     _descriptionController.dispose();
     _sizeController.dispose();
@@ -71,83 +90,101 @@ class _ProductDetailsState extends State<ProductDetails> {
     super.dispose();
   }
 
+  ProductInput _productInput() => ProductInput(
+    name: cleanText(_nameController.text),
+    brand: nullIfEmpty(_brandController.text),
+    description: nullIfEmpty(_descriptionController.text),
+    size: nullIfEmpty(_sizeController.text),
+    color: nullIfEmpty(_colorController.text),
+    flavor: nullIfEmpty(_flavorController.text),
+  );
+
+  StockReportInput _reportInput() {
+    final price = _priceController.text.trim();
+    final qty = _quantityController.text.trim();
+    return StockReportInput(
+      stockLevel: _stockLevel,
+      price: price.isEmpty ? null : double.parse(price),
+      quantity: qty.isEmpty ? null : int.parse(qty),
+    );
+  }
+
   Future<void> _onSave() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (_saving || !_formKey.currentState!.validate()) return;
 
-    var newProduct = Product(
-      id: _product?.id,
-      name: _nameController.text.trim().toLowerCase(),
-      store: _storeController.text.trim().toLowerCase(),
-      city: _cityController.text.trim().toLowerCase(),
-      brand:
-          _brandController.text.trim().isNotEmpty
-              ? _brandController.text.trim().toLowerCase()
-              : null,
-      description:
-          _descriptionController.text.trim().isNotEmpty
-              ? _descriptionController.text.trim().toLowerCase()
-              : null,
-      size:
-          _sizeController.text.trim().isNotEmpty
-              ? _sizeController.text.trim().toLowerCase()
-              : null,
-      color:
-          _colorController.text.trim().isNotEmpty
-              ? _colorController.text.trim().toLowerCase()
-              : null,
-      flavor:
-          _flavorController.text.trim().isNotEmpty
-              ? _flavorController.text.trim().toLowerCase()
-              : null,
-      price:
-          _priceController.text.trim().isNotEmpty
-              ? double.parse(_priceController.text.trim())
-              : null,
-      quantity:
-          _quantityController.text.trim().isNotEmpty
-              ? int.parse(_quantityController.text.trim())
-              : null,
-      stockLevel: _selectedStockLevel,
-      lastUpdated: DateTime.now(),
-      isRequested: false,
-    );
+    final productProvider = context.read<ProductProvider>();
+    final requestProvider = context.read<RequestProvider>();
+    final userId = context.read<UserProvider>().userId;
 
-    final productProvider = Provider.of<ProductProvider>(
-      context,
-      listen: false,
-    );
-    final requestProvider = Provider.of<RequestProvider>(
-      context,
-      listen: false,
-    );
-
-    setState(() => _errorMessage = null);
+    setState(() {
+      _saving = true;
+      _errorMessage = null;
+    });
 
     try {
-      if (_product == null) {
-        // addProduct stores the saved product (with its new id) in the provider.
-        // Photo upload is re-enabled with Supabase Storage (Stage 0).
-        await productProvider.addProduct(newProduct, null);
+      if (!widget.isUpdate) {
+        await productProvider.addProduct(
+          _productInput(),
+          _store!.id,
+          _reportInput(),
+          _imageFile,
+        );
         if (mounted) {
           Navigator.pushReplacementNamed(context, ProductPage.routeName);
         }
       } else {
-        await productProvider.updateProduct(newProduct, null);
-        final saved = productProvider.product;
-        if (saved != null) requestProvider.updateProductInRequests(saved);
+        await productProvider.reportStock(
+          _reportInput(),
+          _imageFile,
+          details: _canEditDetails ? _productInput() : null,
+        );
+        if (userId != null) await requestProvider.refresh(userId);
         if (mounted) Navigator.pop(context);
       }
     } catch (ex) {
       if (mounted) {
-        setState(() => _errorMessage = 'Could not save product: $ex');
+        setState(() {
+          _saving = false;
+          _errorMessage = 'Could not save: $ex';
+        });
       }
     }
   }
 
+  Future<void> _takePhoto() async {
+    if (globalCameras.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('No camera available')));
+      return;
+    }
+    final file = await Navigator.push<XFile>(
+      context,
+      MaterialPageRoute(builder: (_) => CameraPage(cameras: globalCameras)),
+    );
+    if (file != null && mounted) setState(() => _imageFile = file);
+  }
+
+  TextFormField _text(
+    String key,
+    TextEditingController controller,
+    String label, {
+    bool enabled = true,
+    int? maxLength,
+  }) {
+    return TextFormField(
+      key: ValueKey(key),
+      controller: controller,
+      enabled: enabled,
+      maxLength: maxLength,
+      decoration: InputDecoration(labelText: label, counterText: ''),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final canEdit = _canEditDetails;
+
     return SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.all(2.0),
@@ -156,147 +193,119 @@ class _ProductDetailsState extends State<ProductDetails> {
           child: Column(
             children: [
               if (_errorMessage != null) ...[
-                Text(_errorMessage!, style: TextStyle(color: Colors.red)),
+                Text(_errorMessage!, style: const TextStyle(color: Colors.red)),
                 const SizedBox(height: 16),
               ],
               ElevatedButton(
-                style: ElevatedButton.styleFrom(minimumSize: Size(70, 70)),
-                onPressed: () async {
-                  if (globalCameras.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('No camera available')),
-                    );
-                    return;
-                  }
-                  imageFile = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => CameraPage(cameras: globalCameras),
-                    ),
-                  );
-                },
-                child: Icon(Icons.camera_alt_rounded, size: 40),
+                key: const ValueKey('camera'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(70, 70),
+                ),
+                onPressed: _takePhoto,
+                child: Icon(
+                  _imageFile == null ? Icons.camera_alt_rounded : Icons.check,
+                  size: 40,
+                ),
               ),
+              if (_imageFile != null) const Text('Photo added'),
 
               TextFormField(
-                key: ValueKey('name'),
+                key: const ValueKey('name'),
                 controller: _nameController,
-                enabled: widget.isUpdate ? false : true,
-                decoration: const InputDecoration(labelText: 'Product Name'),
+                enabled: !widget.isUpdate,
+                maxLength: 160,
+                decoration: const InputDecoration(
+                  labelText: 'Product Name',
+                  counterText: '',
+                ),
                 validator:
                     (value) =>
-                        value == null || value.isEmpty
-                            ? "Product Name is required"
+                        cleanText(value).isEmpty
+                            ? 'Product Name is required'
                             : null,
               ),
 
-              TextFormField(
-                key: Key('store'),
-                controller: _storeController,
-                enabled: widget.isUpdate ? false : true,
-                decoration: const InputDecoration(labelText: 'Store'),
-                validator:
-                    (value) =>
-                        value == null || value.isEmpty
-                            ? "Store is required"
-                            : null,
+              StorePicker(
+                key: const ValueKey('store'),
+                initialValue: _store,
+                enabled: !widget.isUpdate,
+                onChanged: (store) => _store = store,
               ),
 
-              TextFormField(
-                key: Key('city'),
-                controller: _cityController,
-                enabled: widget.isUpdate ? false : true,
-                decoration: const InputDecoration(labelText: 'City'),
-                validator:
-                    (value) =>
-                        value == null || value.isEmpty
-                            ? "Product City is required"
-                            : null,
+              if (widget.isUpdate && !canEdit)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Only the person who added this product can change its details.',
+                    style: TextStyle(color: Colors.black54),
+                  ),
+                ),
+              _text('brand', _brandController, 'Brand', enabled: canEdit),
+              _text(
+                'description',
+                _descriptionController,
+                'Description',
+                enabled: canEdit,
+                maxLength: 2000,
               ),
+              _text('size', _sizeController, 'Size', enabled: canEdit),
+              _text('color', _colorController, 'Color', enabled: canEdit),
+              _text('flavor', _flavorController, 'Flavor', enabled: canEdit),
 
               TextFormField(
-                key: ValueKey('brand'),
-                controller: _brandController,
-                decoration: const InputDecoration(labelText: 'Brand'),
-              ),
-
-              TextFormField(
-                key: ValueKey('description'),
-                controller: _descriptionController,
-                decoration: const InputDecoration(labelText: 'Description'),
-              ),
-
-              TextFormField(
-                key: ValueKey('size'),
-                controller: _sizeController,
-                decoration: const InputDecoration(labelText: 'Size'),
-              ),
-
-              TextFormField(
-                key: ValueKey('color'),
-                controller: _colorController,
-                decoration: const InputDecoration(labelText: 'Color'),
-              ),
-
-              TextFormField(
-                key: ValueKey('flavor'),
-                controller: _flavorController,
-                decoration: const InputDecoration(labelText: 'Flavor'),
-              ),
-
-              TextFormField(
-                key: ValueKey('price'),
+                key: const ValueKey('price'),
                 controller: _priceController,
                 decoration: const InputDecoration(labelText: 'Price'),
-                keyboardType: TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return null;
-                  } else if (double.tryParse(value) == null) {
-                    return "Enter a valid price";
-                  }
+                  final v = value?.trim() ?? '';
+                  if (v.isEmpty) return null;
+                  final price = double.tryParse(v);
+                  if (price == null || price < 0) return 'Enter a valid price';
                   return null;
                 },
               ),
 
-              DropdownButtonFormField<String>(
-                key: ValueKey('level'),
-                value: _selectedStockLevel,
+              DropdownButtonFormField<StockLevel?>(
+                key: const ValueKey('level'),
+                initialValue: _stockLevel,
                 decoration: const InputDecoration(labelText: 'Stock Level'),
-                items:
-                    ['', 'None', 'Few', 'Some', 'Lots'].map((String level) {
-                      return DropdownMenuItem<String>(
-                        value: level,
-                        child: Text(level.isEmpty ? ' ' : level),
-                      );
-                    }).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedStockLevel =
-                        value?.trim().isEmpty ?? true ? null : value;
-                  });
-                },
+                items: [
+                  const DropdownMenuItem<StockLevel?>(
+                    value: null,
+                    child: Text(' '),
+                  ),
+                  for (final level in StockLevel.values)
+                    DropdownMenuItem<StockLevel?>(
+                      value: level,
+                      child: Text(level.label),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _stockLevel = value),
               ),
 
               TextFormField(
-                key: ValueKey('qty'),
+                key: const ValueKey('qty'),
                 controller: _quantityController,
                 decoration: const InputDecoration(labelText: 'Quantity'),
                 keyboardType: TextInputType.number,
                 validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return null;
-                  } else if (int.tryParse(value.trim()) == null) {
-                    return "Enter a whole number";
-                  }
+                  final v = value?.trim() ?? '';
+                  if (v.isEmpty) return null;
+                  final qty = int.tryParse(v);
+                  if (qty == null || qty < 0) return 'Enter a whole number';
                   return null;
                 },
               ),
               const SizedBox(height: 20),
 
               ElevatedButton(
-                onPressed: _onSave,
-                child: const Text('Save Product'),
+                onPressed: _saving ? null : _onSave,
+                child: Text(
+                  widget.isUpdate ? 'Save Stock Update' : 'Save Product',
+                ),
               ),
             ],
           ),

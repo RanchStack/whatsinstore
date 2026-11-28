@@ -1,184 +1,154 @@
-import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:camera/camera.dart';
-import 'package:whats_in_store_app/controllers/request_controller.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:whats_in_store_app/config/env.dart';
+import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/product.dart';
-import 'package:whats_in_store_app/models/product_update_request.dart';
-import 'package:whats_in_store_app/models/update_request.dart';
-import 'package:whats_in_store_app/services/db.dart';
+import 'package:whats_in_store_app/utils/text.dart';
+
+enum SearchFilter { name, store, city }
+
+enum SearchSort { name, lastUpdated, isRequested }
 
 class ProductController {
-  static FirebaseFirestore? _db;
   static const ProductController instance = ProductController._();
-  static const tableName = 'products';
+  static const maxPhotoBytes = 1024 * 1024; // matches the bucket's limit
 
   const ProductController._();
 
-  Future<FirebaseFirestore> get database async {
-    if (_db != null) {
-      return _db!;
+  /// Uploads a photo into the signed-in user's folder and returns its storage path.
+  Future<String> uploadPhoto(XFile image) async {
+    final user = supabase.auth.currentUser;
+    if (user == null) throw StateError('Not signed in');
+
+    final bytes = await image.readAsBytes();
+    if (bytes.length > maxPhotoBytes) {
+      throw StateError('Photo is too large (max 1 MB)');
     }
 
-    _db = await getDatabase();
-    return _db!;
+    final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await supabase.storage
+        .from(Env.photosBucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+    return path;
   }
 
-  // found info here : https://firebase.google.com/docs/storage/flutter/upload-files
-  // info found here: https://medium.com/@bhavesh.sachala/upload-image-to-cloud-firestore-in-flutter-app-b8f92df372f4
-  Future<String> uploadImage(XFile image) async {
-    String fileName = DateTime.now().millisecondsSinceEpoch.toString();
-    Reference storageReference = FirebaseStorage.instance.ref().child(
-      'images/$fileName',
-    );
-
-    UploadTask uploadTask = storageReference.putFile(File(image.path));
-    TaskSnapshot taskSnapshot = await uploadTask;
-    String imageUrl = await taskSnapshot.ref.getDownloadURL();
-
-    return imageUrl;
-  }
-
-  Future<Product> insert(Product product, XFile? image) async {
-    final db = await database;
-
-    if (image != null) {
-      String imageUrl = await uploadImage(image);
-      product.image = imageUrl;
-    }
-
-    final docRef = await db.collection('/$tableName').add(product.toMap());
-
-    final docSnap = await docRef.get();
-
-    final data = docSnap.data();
-    if (data == null) {
-      throw StateError('No data found in product snapshot');
-    }
-
-    var tempMap = {...data, 'id': docSnap.id};
-
-    return Product.fromMap(tempMap);
-  }
-
-  Future<Product> update(Product product, XFile? image) async {
-    final db = await database;
-
-    if (image != null) {
-      String imageUrl = await uploadImage(image);
-      product.image = imageUrl;
-    }
-
-    await db.collection('/$tableName').doc(product.id).update(product.toMap());
-
-    final requestSnapshot =
-        await db
-            .collection('requests')
-            .where('productId', isEqualTo: product.id)
-            .where('isActive', isEqualTo: true)
-            .get();
-
-    for (var doc in requestSnapshot.docs) {
-      await doc.reference.update({
-        'isActive': false,
-        'updatedDate': DateTime.now(),
-      });
-    }
-
-    final updatedDoc = await db.collection('/$tableName').doc(product.id).get();
-    final updatedProduct = Product.fromMap({
-      ...updatedDoc.data()!,
-      'id': updatedDoc.id,
-    });
-
-    return updatedProduct;
-  }
-
-  Future<Product> isRequestedUpdate(String productId, bool isRequested) async {
-    final db = await database;
-
-    final docRef = db.collection('products').doc(productId);
-
-    await docRef.update({'isRequested': isRequested});
-
-    final updatedDoc = await docRef.get();
-    final updatedProduct = Product.fromMap({
-      ...updatedDoc.data()!,
-      'id': updatedDoc.id,
-    });
-
-    return updatedProduct;
-  }
-
-  Future<List<Product>> getAllProducts() async {
-    final db = await database;
-
-    final snapshot = await db.collection('/$tableName').get();
-
-    final products =
-        snapshot.docs.map((doc) {
-          final data = doc.data();
-          return Product.fromMap({...data, 'id': doc.id});
-        }).toList();
-
-    return products;
-  }
-
-  // found info here: https://api.flutter.dev/flutter/dart-core/List-class.html
-  Future<List<ProductUpdateRequest>> getByPartialSearch(
-    String searchTerm,
-    String filter,
-    String sortBy,
+  /// Creates a product at [storeId] and records the first stock report there.
+  Future<Listing> create(
+    ProductInput product,
+    String storeId,
+    StockReportInput report,
+    XFile? image,
   ) async {
-    searchTerm = searchTerm.trim().toLowerCase();
-    filter = filter.trim().toLowerCase();
-    sortBy = sortBy.trim().toLowerCase();
+    final photoPath = image != null ? await uploadPhoto(image) : null;
 
-    final db = await database;
-    final snapshot = await db.collection('/$tableName').get();
+    final row =
+        await supabase
+            .from('products')
+            .insert({
+              ...product.toMap(),
+              'store_id': storeId,
+              'image_path': photoPath,
+            })
+            .select('id')
+            .single();
+    final productId = row['id'] as String;
 
-    List<ProductUpdateRequest> productList = [];
+    await supabase.from('stock_reports').insert({
+      ...report.toMap(),
+      'product_id': productId,
+      'store_id': storeId,
+      'photo_path': photoPath,
+    });
 
-    for (var doc in snapshot.docs) {
-      final data = doc.data();
-      Product product = Product.fromMap({...data, 'id': doc.id});
+    return getListing(productId, storeId);
+  }
 
-      UpdateRequest? request = await RequestController.instance
-          .getLatestRequest(product.id!);
+  /// Posts a new stock report. Any open requests for this product at this store
+  /// are answered by the database. Product details are saved too when [details]
+  /// is given (only the product's creator or the store's team may change them).
+  Future<Listing> reportStock(
+    Listing listing,
+    StockReportInput report,
+    XFile? image, {
+    ProductInput? details,
+  }) async {
+    final photoPath = image != null ? await uploadPhoto(image) : null;
 
-      productList.add(ProductUpdateRequest(product: product, request: request));
+    if (details != null) {
+      await supabase
+          .from('products')
+          .update(details.toMap())
+          .eq('id', listing.productId);
     }
 
-    if (filter == 'store') {
-      productList =
-          productList
-              .where((product) => product.product.store.contains(searchTerm))
-              .toList();
-    } else if (filter == 'name') {
-      productList =
-          productList
-              .where((product) => product.product.name.contains(searchTerm))
-              .toList();
-    } else if (filter == 'city') {
-      productList =
-          productList
-              .where((product) => product.product.city.contains(searchTerm))
-              .toList();
+    await supabase.from('stock_reports').insert({
+      ...report.toMap(),
+      'product_id': listing.productId,
+      'store_id': listing.storeId,
+      'photo_path': photoPath,
+    });
+
+    return getListing(listing.productId, listing.storeId);
+  }
+
+  Future<Listing> getListing(String productId, String storeId) async {
+    final row =
+        await supabase
+            .from('listings')
+            .select()
+            .eq('product_id', productId)
+            .eq('store_id', storeId)
+            .single();
+    return Listing.fromMap(row);
+  }
+
+  /// Listings for these (productId, storeId) pairs, keyed by `productId@storeId`.
+  Future<Map<String, Listing>> getListings(
+    Iterable<(String, String)> pairs,
+  ) async {
+    final productIds = pairs.map((p) => p.$1).toSet().toList();
+    if (productIds.isEmpty) return {};
+    final rows = await supabase
+        .from('listings')
+        .select()
+        .inFilter('product_id', productIds);
+    final wanted = pairs.map((p) => '${p.$1}@${p.$2}').toSet();
+    return {
+      for (final listing in rows.map(Listing.fromMap))
+        if (wanted.contains(listing.key)) listing.key: listing,
+    };
+  }
+
+  Future<List<Listing>> search(
+    String searchTerm,
+    SearchFilter filter,
+    SearchSort sortBy,
+  ) async {
+    final term = cleanText(searchTerm);
+    var query = supabase.from('listings').select();
+
+    if (term.isNotEmpty) {
+      final column = switch (filter) {
+        SearchFilter.name => 'name',
+        SearchFilter.store => 'store_name',
+        SearchFilter.city => 'store_city',
+      };
+      query = query.ilike(column, '%${escapeLike(term)}%');
     }
 
-    if (sortBy == 'name') {
-      productList.sort((a, b) => a.product.name.compareTo(b.product.name));
-    } else if (sortBy == 'lastupdated') {
-      productList.sort(
-        (a, b) => b.product.lastUpdated.compareTo(a.product.lastUpdated),
-      );
-    } else if (sortBy == 'isrequested') {
-      productList.sort((a, b) {
-        if (a.product.isRequested == b.product.isRequested) return 0;
-        return a.product.isRequested ? -1 : 1;
-      });
-    }
+    final rows = await switch (sortBy) {
+      SearchSort.name => query.order('name', ascending: true),
+      SearchSort.lastUpdated => query.order('last_updated', ascending: false),
+      SearchSort.isRequested => query
+          .order('open_requests', ascending: false)
+          .order('last_updated', ascending: false),
+    }.limit(100);
 
-    return productList;
+    return rows.map(Listing.fromMap).toList();
   }
 }

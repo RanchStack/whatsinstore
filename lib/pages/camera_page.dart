@@ -18,7 +18,7 @@ class _CameraPageState extends State<CameraPage> {
   @override
   void initState() {
     super.initState();
-    controller = CameraController(widget.cameras[0], ResolutionPreset.max);
+    controller = CameraController(widget.cameras[0], ResolutionPreset.medium);
     controller
         .initialize()
         .then((_) {
@@ -65,7 +65,7 @@ class _CameraPageState extends State<CameraPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Product Page'),
+        title: const Text('Take a Photo'),
         actions: [
           IconButton(
             icon: const Icon(Icons.home),

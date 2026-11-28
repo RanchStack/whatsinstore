@@ -1,83 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:whats_in_store_app/models/product.dart';
-import 'package:whats_in_store_app/models/product_update_request.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
+import 'package:whats_in_store_app/utils/dates.dart';
 import 'package:whats_in_store_app/widgets/request_tile.dart';
+
+import 'fixtures.dart';
 
 void main() {
   group('Request Tile Tests', () {
-    Product product = Product(
-      id: '4fZ8KXqRm2hTD7aU9cLw',
-      name: 'Organic Honey',
-      store: "Nature's Market",
-      city: 'Caroline',
-      brand: "B's Honey",
-      size: '450g',
-      price: 6.98,
-      lastUpdated: DateTime.now(),
-      isRequested: true,
+    Widget app(UpdateRequest request) => MaterialApp(
+      home: Scaffold(
+        body: RequestTile(
+          item: ListingRequest(listing: honeyListing(), request: request),
+        ),
+      ),
     );
 
-    UpdateRequest request = UpdateRequest(
-      userId: 'Jd7pRzTnXFhOq92vLw3mYcBaZtU1',
-      productId: '4fZ8KXqRm2hTD7aU9cLw',
-      createdDate: DateTime.now().subtract(Duration(days: 7)),
-      isActive: true,
-    );
-
-    late ProductUpdateRequest productUpdateRequest;
-    late Widget app;
-
-    setUp(() {
-      productUpdateRequest = ProductUpdateRequest(
-        product: product,
-        request: request,
-      );
-      app = MaterialApp(
-        home: Scaffold(body: RequestTile(product: productUpdateRequest)),
+    testWidgets('displays product name, store and request date', (
+      tester,
+    ) async {
+      final request = honeyRequest();
+      await tester.pumpWidget(app(request));
+      expect(find.text('Organic Honey'), findsOneWidget);
+      expect(find.text("Nature's Market"), findsOneWidget);
+      expect(
+        find.text('Date Requested: ${formatDate(request.createdAt)}'),
+        findsOneWidget,
       );
     });
 
-    testWidgets('RequestTile displays product name', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      final nameFinder = find.text(product.name);
-
-      expect(nameFinder, findsOneWidget);
+    testWidgets('open request: can cancel, no notification', (tester) async {
+      await tester.pumpWidget(app(honeyRequest()));
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.byIcon(Icons.notifications), findsNothing);
     });
 
-    testWidgets('RequestTile displays request date', (
-      WidgetTester tester,
+    testWidgets('answered request: shows notification, no cancel', (
+      tester,
     ) async {
-      await tester.pumpWidget(app);
-
-      final dateFinder = find.text('Date Requested: ${request.createdDate.toLocal().toString().split(' ')[0]}');
-
-      expect(dateFinder, findsOneWidget);
-    });
-
-    testWidgets(
-      'RequestTile shows notification icon when product is updated after request',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(app);
-
-        final iconFinder = find.byIcon(Icons.notifications);
-
-        expect(iconFinder, findsOneWidget);
-      },
-    );
-
-    testWidgets('RequestTile displays close icon button', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      final closeIconFinder = find.byIcon(Icons.close);
-
-      expect(closeIconFinder, findsOneWidget);
+      await tester.pumpWidget(
+        app(
+          honeyRequest(
+            status: RequestStatus.answered,
+            answeredAt: DateTime.now().subtract(const Duration(hours: 2)),
+          ),
+        ),
+      );
+      expect(find.byIcon(Icons.notifications), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.text('Answered 2 h ago'), findsOneWidget);
     });
   });
 }

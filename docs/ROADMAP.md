@@ -58,12 +58,13 @@ can only post for their store, etc.).
   - [ ] Home buttons push new HomePage instead of returning
   - [ ] Camera crashes on devices with no camera; missing iOS camera usage string
   - [ ] Unneeded storage permissions; test packages in main dependencies; unused `app_state.dart`
-- [ ] Move backend Firebase → **Supabase** (Auth, Postgres + RLS, Storage)
-- [ ] New schema per the data model above (stores with location, products w/ optional barcode,
+- [x] Move backend Firebase → **Supabase** (Auth, Postgres + RLS, Storage)
+- [x] New schema per the data model above (stores with location, products w/ optional barcode,
       profiles + store_members)
 - [ ] Web build deployed as a PWA on **Cloudflare Pages**
 - [ ] GitHub Actions CI: analyze + tests on every push
-- [ ] Real app id (not `com.example`), app name, icon
+- [x] Real app id (`ca.whatsinstore.app`) and app name
+- [ ] App icon
 
 ## Stage 1 — The core loop (shoppers)
 

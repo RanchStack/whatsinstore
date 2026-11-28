@@ -15,7 +15,7 @@ class _CreateProductState extends State<CreateProduct> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create Product Page'),
+        title: const Text('Add Product'),
         actions: [
           IconButton(
             icon: const Icon(Icons.home),

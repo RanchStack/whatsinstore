@@ -1,195 +1,113 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:whats_in_store_app/models/product.dart';
+import 'package:whats_in_store_app/models/listing.dart';
+import 'package:whats_in_store_app/models/user_profile.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/providers/request_provider.dart';
+import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/widgets/product_details.dart';
+import 'package:whats_in_store_app/widgets/store_picker.dart';
+
+import 'fixtures.dart';
+
+class _SignedInUser extends UserProvider {
+  @override
+  UserProfile? get userProfile => const UserProfile(id: testUserId);
+  @override
+  String? get userId => testUserId;
+}
+
+Widget _app({required bool isUpdate, Listing? listing}) {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider(
+        create: (_) {
+          final provider = ProductProvider();
+          if (listing != null) provider.setProduct(listing);
+          return provider;
+        },
+      ),
+      ChangeNotifierProvider(create: (_) => RequestProvider()),
+      ChangeNotifierProvider<UserProvider>(create: (_) => _SignedInUser()),
+    ],
+    child: MaterialApp(
+      home: Scaffold(body: ProductDetails(isUpdate: isUpdate)),
+    ),
+  );
+}
+
+String? _text(WidgetTester tester, String key) =>
+    tester.widget<TextFormField>(find.byKey(ValueKey(key))).controller?.text;
+
+bool _enabled(WidgetTester tester, String key) =>
+    tester.widget<TextFormField>(find.byKey(ValueKey(key))).enabled;
 
 void main() {
-  late Product product;
-  late Widget app;
+  group('Stock update prefills the latest listing', () {
+    testWidgets('fields show the current values', (tester) async {
+      await tester.pumpWidget(_app(isUpdate: true, listing: honeyListing()));
+      expect(_text(tester, 'name'), 'Organic Honey');
+      expect(_text(tester, 'brand'), "B's Honey");
+      expect(_text(tester, 'size'), '450g');
+      expect(_text(tester, 'price'), '6.98');
+      expect(_text(tester, 'qty'), '5');
+      expect(find.text("Nature's Market, Caroline"), findsOneWidget);
+      expect(find.text('Some'), findsOneWidget);
+    });
 
-  group('ProductDetails Attribute Tests', () {
-    setUp(() {
-      product = Product(
-        id: '4fZ8KXqRm2hTD7aU9cLw',
-        name: 'Organic Honey',
-        store: "Nature's Market",
-        city: 'Caroline',
-        brand: "B's Honey",
-        size: '450g',
-        price: 6.98,
-        lastUpdated: DateTime.now().subtract(Duration(days: 7)),
-        isRequested: true,
-      );
-
-      app = MaterialApp(
-        home: Scaffold(
-          body: ChangeNotifierProvider(
-            create: (context) {
-              final provider = ProductProvider();
-              provider.setProduct(product);
-              return provider;
-            },
-            child: ProductDetails(isUpdate: true),
-          ),
-        ),
+    testWidgets('name and store are locked', (tester) async {
+      await tester.pumpWidget(_app(isUpdate: true, listing: honeyListing()));
+      expect(_enabled(tester, 'name'), isFalse);
+      expect(
+        tester.widget<StorePicker>(find.byKey(const ValueKey('store'))).enabled,
+        isFalse,
       );
     });
-    testWidgets('displays product name', (tester) async {
-      await tester.pumpWidget(app);
-      await tester.pumpAndSettle();
 
-      final nameField = find.byKey(ValueKey('name'));
-      final textField = tester.widget<TextFormField>(nameField);
-      expect(textField.controller?.text, 'Organic Honey');
+    testWidgets('details are locked for someone else\'s product', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(isUpdate: true, listing: honeyListing()));
+      expect(_enabled(tester, 'brand'), isFalse);
+      expect(_enabled(tester, 'price'), isTrue);
+      expect(
+        find.textContaining('Only the person who added this product'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('displays product store', (tester) async {
-      await tester.pumpWidget(app);
-      await tester.pumpAndSettle();
-
-      final storeField = find.byKey(ValueKey('store'));
-      final textField = tester.widget<TextFormField>(storeField);
-      expect(textField.controller?.text, "Nature's Market");
-    });
-
-    testWidgets('displays product city', (tester) async {
-      await tester.pumpWidget(app);
-      await tester.pumpAndSettle();
-
-      final cityField = find.byKey(ValueKey('city'));
-      final textField = tester.widget<TextFormField>(cityField);
-      expect(textField.controller?.text, 'Caroline');
-    });
-
-    testWidgets('displays product brand', (tester) async {
-      await tester.pumpWidget(app);
-      await tester.pumpAndSettle();
-
-      final brandField = find.byKey(ValueKey('brand'));
-      final textField = tester.widget<TextFormField>(brandField);
-      expect(textField.controller?.text, "B's Honey");
-    });
-
-    testWidgets('displays product size', (tester) async {
-      await tester.pumpWidget(app);
-      await tester.pumpAndSettle();
-
-      final sizeField = find.byKey(ValueKey('size'));
-      final textField = tester.widget<TextFormField>(sizeField);
-      expect(textField.controller?.text, '450g');
-    });
-
-    testWidgets('displays product price', (tester) async {
-      await tester.pumpWidget(app);
-      await tester.pumpAndSettle();
-
-      final priceField = find.byKey(ValueKey('price'));
-      final textField = tester.widget<TextFormField>(priceField);
-      expect(textField.controller?.text, '6.98');
+    testWidgets('details are editable for your own product', (tester) async {
+      await tester.pumpWidget(
+        _app(isUpdate: true, listing: honeyListing(createdBy: testUserId)),
+      );
+      expect(_enabled(tester, 'brand'), isTrue);
+      expect(
+        find.textContaining('Only the person who added this product'),
+        findsNothing,
+      );
     });
   });
 
-  group(
-    'ProductDetails does not allow editing certain fields when updating',
-    () {
-      setUp(() {
-        product = Product(
-          id: '4fZ8KXqRm2hTD7aU9cLw',
-          name: 'Organic Honey',
-          store: "Nature's Market",
-          city: 'Caroline',
-          brand: "B's Honey",
-          size: '450g',
-          price: 6.98,
-          lastUpdated: DateTime.now().subtract(Duration(days: 7)),
-          isRequested: true,
-        );
-
-        app = MaterialApp(
-          home: Scaffold(
-            body: ChangeNotifierProvider(
-              create: (context) {
-                final provider = ProductProvider();
-                provider.setProduct(product);
-                return provider;
-              },
-              child: ProductDetails(isUpdate: true),
-            ),
-          ),
-        );
-      });
-      testWidgets(
-        'ProductDetails does not allow editing product name when updating',
-        (WidgetTester tester) async {
-          await tester.pumpWidget(app);
-
-          final nameField = find.byKey(ValueKey('name'));
-          final nameWidget = tester.widget<TextFormField>(nameField);
-          expect(nameWidget.enabled, isFalse);
-        },
-      );
-
-      testWidgets(
-        'ProductDetails does not allow editing product store when updating',
-        (WidgetTester tester) async {
-          await tester.pumpWidget(app);
-
-          final storeField = find.byKey(ValueKey('store'));
-          final storeWidget = tester.widget<TextFormField>(storeField);
-          expect(storeWidget.enabled, isFalse);
-        },
-      );
-
-      testWidgets(
-        'ProductDetails does not allow editing product city when updating',
-        (WidgetTester tester) async {
-          await tester.pumpWidget(app);
-
-          final cityField = find.byKey(ValueKey('city'));
-          final cityWidget = tester.widget<TextFormField>(cityField);
-          expect(cityWidget.enabled, isFalse);
-        },
-      );
-    },
-  );
-
-  group('ProductDetails calling functions correctly', () {
-    setUp(() {
-      product = Product(
-        id: '4fZ8KXqRm2hTD7aU9cLw',
-        name: 'Organic Honey',
-        store: "Nature's Market",
-        city: 'Caroline',
-        brand: "B's Honey",
-        size: '450g',
-        price: 6.98,
-        lastUpdated: DateTime.now().subtract(Duration(days: 7)),
-        isRequested: true,
-      );
-
-      app = MaterialApp(
-        home: Scaffold(
-          body: ChangeNotifierProvider(
-            create: (context) {
-              final provider = ProductProvider();
-              provider.setProduct(product);
-              return provider;
-            },
-            child: ProductDetails(isUpdate: true),
-          ),
-        ),
-      );
-    });
-    testWidgets('ProductDetails calls _onSave when save button is pressed', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      final saveButtonFinder = find.text('Save Product');
-      await tester.tap(saveButtonFinder);
+  group('Add product validation', () {
+    testWidgets('requires a name and a store', (tester) async {
+      await tester.pumpWidget(_app(isUpdate: false));
+      await tester.ensureVisible(find.text('Save Product'));
+      await tester.tap(find.text('Save Product'));
       await tester.pump();
+      expect(find.text('Product Name is required'), findsOneWidget);
+      expect(find.text('Store is required'), findsOneWidget);
+    });
+
+    testWidgets('rejects decimal quantity and negative price', (tester) async {
+      await tester.pumpWidget(_app(isUpdate: false));
+      await tester.enterText(find.byKey(const ValueKey('qty')), '1.5');
+      await tester.enterText(find.byKey(const ValueKey('price')), '-2');
+      await tester.ensureVisible(find.text('Save Product'));
+      await tester.tap(find.text('Save Product'));
+      await tester.pump();
+      expect(find.text('Enter a whole number'), findsOneWidget);
+      expect(find.text('Enter a valid price'), findsOneWidget);
     });
   });
 }
