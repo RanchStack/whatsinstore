@@ -59,7 +59,9 @@ can only post for their store, etc.).
   - [ ] Camera crashes on devices with no camera; missing iOS camera usage string
   - [ ] Unneeded storage permissions; test packages in main dependencies; unused `app_state.dart`
 - [x] Move backend Firebase → **Supabase** (Auth, Postgres + RLS, Storage)
-- [x] New schema per the data model above (stores with location, products w/ optional barcode,
+- [x] New schema per the data model above
+- [x] Product variants (size/color/flavor/…), shared editing with full history and restore;
+      claimed stores' products are edited by their team, others send suggestions (stores with location, products w/ optional barcode,
       profiles + store_members)
 - [ ] Web build deployed as a PWA on **Cloudflare Pages**
 - [ ] GitHub Actions CI: analyze + tests on every push

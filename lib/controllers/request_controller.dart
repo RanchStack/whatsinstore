@@ -3,6 +3,7 @@ import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
+import 'package:whats_in_store_app/models/variant.dart';
 
 class AlreadyRequestedException implements Exception {
   const AlreadyRequestedException();
@@ -17,9 +18,12 @@ class RequestController {
 
   const RequestController._();
 
-  /// Asks for a stock check. Throws [AlreadyRequestedException] if the user
-  /// already has an open request for this product at this store.
-  Future<UpdateRequest> createRequest(Listing listing) async {
+  /// Asks for a stock check of one variant, or any variant when [variantId] is null.
+  /// Throws [AlreadyRequestedException] if the same request is already open.
+  Future<UpdateRequest> createRequest(
+    ProductListing listing, {
+    String? variantId,
+  }) async {
     try {
       final row =
           await supabase
@@ -27,6 +31,7 @@ class RequestController {
               .insert({
                 'product_id': listing.productId,
                 'store_id': listing.storeId,
+                'variant_id': variantId,
               })
               .select()
               .single();
@@ -45,18 +50,20 @@ class RequestController {
         .eq('status', 'open');
   }
 
-  /// The user's open request for this listing, if any.
-  Future<UpdateRequest?> getOpenRequest(Listing listing, String userId) async {
-    final row =
-        await supabase
-            .from(tableName)
-            .select()
-            .eq('requester_id', userId)
-            .eq('product_id', listing.productId)
-            .eq('store_id', listing.storeId)
-            .eq('status', 'open')
-            .maybeSingle();
-    return row == null ? null : UpdateRequest.fromMap(row);
+  /// The user's open requests for this product at this store.
+  Future<List<UpdateRequest>> getOpenRequests(
+    ProductListing listing,
+    String userId,
+  ) async {
+    final rows = await supabase
+        .from(tableName)
+        .select()
+        .eq('requester_id', userId)
+        .eq('product_id', listing.productId)
+        .eq('store_id', listing.storeId)
+        .eq('status', 'open')
+        .order('created_at', ascending: false);
+    return rows.map(UpdateRequest.fromMap).toList();
   }
 
   /// Open requests plus ones answered in the last week, newest first.
@@ -71,9 +78,22 @@ class RequestController {
         .order('created_at', ascending: false);
 
     final requests = rows.map(UpdateRequest.fromMap).toList();
-    final listings = await ProductController.instance.getListings(
+    final listings = await ProductController.instance.getProductListings(
       requests.map((r) => (r.productId, r.storeId)),
     );
+
+    final variantIds =
+        requests.map((r) => r.variantId).whereType<String>().toSet().toList();
+    final variantRows =
+        variantIds.isEmpty
+            ? const <Map<String, dynamic>>[]
+            : await supabase
+                .from('product_variants')
+                .select()
+                .inFilter('id', variantIds);
+    final variants = {
+      for (final v in variantRows.map(Variant.fromMap)) v.id: v,
+    };
 
     return [
       for (final request in requests)
@@ -81,6 +101,10 @@ class RequestController {
           ListingRequest(
             listing: listings[request.listingKey]!,
             request: request,
+            variantLabel:
+                request.variantId == null
+                    ? null
+                    : variants[request.variantId]?.label,
           ),
     ];
   }

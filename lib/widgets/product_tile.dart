@@ -7,16 +7,16 @@ import 'package:whats_in_store_app/utils/dates.dart';
 import 'package:whats_in_store_app/widgets/product_image.dart';
 
 class ProductTile extends StatelessWidget {
-  final Listing listing;
+  final ProductListing listing;
 
   const ProductTile({required this.listing, super.key});
 
   @override
   Widget build(BuildContext context) {
     final attributes = <Widget>[
-      if (listing.color != null) Text('color: ${listing.color}'),
-      if (listing.size != null) Text('size: ${listing.size}'),
-      if (listing.flavor != null) Text('flavor: ${listing.flavor}'),
+      if (listing.brand != null) Text(listing.brand!),
+      if (listing.variantCount > 1)
+        Text('${listing.variantCount} sizes/flavors'),
     ];
 
     return GestureDetector(

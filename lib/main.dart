@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/config/env.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
+import 'package:whats_in_store_app/pages/history_page.dart';
 import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/pages/results_page.dart';
@@ -131,6 +132,9 @@ class MainApp extends StatelessWidget {
             break;
           case ProductPage.routeName:
             page = MaterialPageRoute(builder: (context) => ProductPage());
+            break;
+          case HistoryPage.routeName:
+            page = MaterialPageRoute(builder: (context) => const HistoryPage());
             break;
           case StockUpdatePage.routeName:
             page = MaterialPageRoute(builder: (context) => StockUpdatePage());

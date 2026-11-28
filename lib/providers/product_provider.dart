@@ -1,5 +1,5 @@
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/product.dart';
@@ -10,19 +10,35 @@ class ProductProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   String? _error;
-  List<Listing> _products = [];
-  Listing? _listing;
-  UpdateRequest? _request;
+  List<ProductListing> _products = [];
+
+  ProductListing? _listing;
+  List<VariantListing> _variants = [];
+  bool _variantsLoading = false;
+  String? _selectedVariantId;
+  List<UpdateRequest> _requests = [];
 
   bool get isLoading => _isLoading;
   String? get error => _error;
-  List<Listing> get products => _products;
+  List<ProductListing> get products => _products;
 
-  /// The listing open on the product page.
-  Listing? get product => _listing;
+  /// The product (at a store) open on the product page.
+  ProductListing? get product => _listing;
 
-  /// The signed-in user's open request for [product], if any.
-  UpdateRequest? get request => _request;
+  /// Its variants at that store, each with the latest stock report.
+  List<VariantListing> get variants => _variants;
+  bool get variantsLoading => _variantsLoading;
+
+  VariantListing? get selectedVariant {
+    for (final v in _variants) {
+      if (v.variantId == _selectedVariantId) return v;
+    }
+    return _variants.isEmpty ? null : _variants.first;
+  }
+
+  /// The signed-in user's open requests for this product at this store.
+  List<UpdateRequest> get requests => _requests;
+  UpdateRequest? get request => _requests.isEmpty ? null : _requests.first;
 
   Future<void> fetchProducts(
     String searchTerm,
@@ -43,56 +59,102 @@ class ProductProvider extends ChangeNotifier {
     }
   }
 
-  void setProduct(Listing listing, [UpdateRequest? request]) {
+  void setProduct(
+    ProductListing listing, {
+    List<UpdateRequest> requests = const [],
+    List<VariantListing> variants = const [],
+  }) {
     _listing = listing;
-    _request = request;
+    _variants = variants;
+    _selectedVariantId = null;
+    _requests = requests;
     notifyListeners();
   }
 
-  void setRequest(UpdateRequest? request) {
-    _request = request;
+  Future<void> loadVariants() async {
+    final listing = _listing;
+    if (listing == null) return;
+    _variantsLoading = true;
+    notifyListeners();
+    try {
+      _variants = await _controller.getVariants(
+        listing.productId,
+        listing.storeId,
+      );
+    } finally {
+      _variantsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void selectVariant(String variantId) {
+    _selectedVariantId = variantId;
     notifyListeners();
   }
 
-  Future<Listing> addProduct(
-    ProductInput product,
-    String storeId,
-    StockReportInput report,
+  void setRequests(List<UpdateRequest> requests) {
+    _requests = requests;
+    notifyListeners();
+  }
+
+  void addRequest(UpdateRequest request) {
+    _requests = [request, ..._requests];
+    notifyListeners();
+  }
+
+  Future<ProductListing> addProduct({
+    required ProductInput product,
+    required String storeId,
+    Map<String, String> options = const {},
+    String? barcode,
+    StockReportInput report = const StockReportInput(),
     XFile? image,
-  ) async {
-    final listing = await _controller.create(product, storeId, report, image);
-    _listing = listing;
-    _request = null;
+  }) async {
+    final listing = await _controller.create(
+      product: product,
+      storeId: storeId,
+      options: options,
+      barcode: barcode,
+      report: report,
+      image: image,
+    );
+    setProduct(listing);
     _products = [listing, ..._products];
-    notifyListeners();
+    await loadVariants();
     return listing;
   }
 
-  Future<Listing> reportStock(
-    StockReportInput report,
-    XFile? image, {
-    ProductInput? details,
-  }) async {
+  /// Reloads the open product and its variants after a change, keeping the selection.
+  Future<void> refreshSelected({String? selectVariantId}) async {
     final current = _listing;
-    if (current == null) throw StateError('No product selected');
-
-    final updated = await _controller.reportStock(
-      current,
-      report,
-      image,
-      details: details,
+    if (current == null) return;
+    final keep = selectVariantId ?? _selectedVariantId;
+    final updated = await _controller.getProductListing(
+      current.productId,
+      current.storeId,
     );
     _listing = updated;
-    _request = null; // the new report answered any open request
     final index = _products.indexWhere((p) => p.key == updated.key);
     if (index != -1) _products[index] = updated;
+    await loadVariants();
+    _selectedVariantId = keep;
     notifyListeners();
-    return updated;
+  }
+
+  /// After a stock report, the user's matching requests are answered.
+  void dropAnsweredRequests(String variantId) {
+    _requests =
+        _requests
+            .where((r) => !(r.variantId == null || r.variantId == variantId))
+            .toList();
+    notifyListeners();
   }
 
   void clearProduct() {
     _listing = null;
-    _request = null;
+    _variants = [];
+    _selectedVariantId = null;
+    _requests = [];
     notifyListeners();
   }
 }

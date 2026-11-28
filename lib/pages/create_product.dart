@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:whats_in_store_app/widgets/product_details.dart';
+import 'package:whats_in_store_app/widgets/product_form.dart';
 
 class CreateProduct extends StatefulWidget {
   const CreateProduct({super.key});
@@ -25,10 +25,7 @@ class _CreateProductState extends State<CreateProduct> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: ProductDetails(isUpdate: false),
-      ),
+      body: Padding(padding: const EdgeInsets.all(16.0), child: ProductForm()),
     );
   }
 }

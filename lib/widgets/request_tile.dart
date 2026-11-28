@@ -23,7 +23,7 @@ class RequestTile extends StatelessWidget {
         Provider.of<ProductProvider>(
           context,
           listen: false,
-        ).setProduct(listing, request.isOpen ? request : null);
+        ).setProduct(listing, requests: request.isOpen ? [request] : []);
         Navigator.pushNamed(context, ProductPage.routeName);
       },
       child: Card(
@@ -48,6 +48,7 @@ class RequestTile extends StatelessWidget {
                         listing.storeName,
                         style: const TextStyle(color: Colors.black54),
                       ),
+                      if (item.variantLabel != null) Text(item.variantLabel!),
                       Text(
                         request.isAnswered && request.answeredAt != null
                             ? 'Answered ${timeAgo(request.answeredAt!)}'

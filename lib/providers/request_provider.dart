@@ -15,11 +15,22 @@ class RequestProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Throws [AlreadyRequestedException] if there's already an open request.
-  Future<UpdateRequest> addRequest(Listing listing) async {
-    final request = await _requestController.createRequest(listing);
+  /// Throws [AlreadyRequestedException] if the same request is already open.
+  Future<UpdateRequest> addRequest(
+    ProductListing listing, {
+    String? variantId,
+    String? variantLabel,
+  }) async {
+    final request = await _requestController.createRequest(
+      listing,
+      variantId: variantId,
+    );
     _userRequests = [
-      ListingRequest(listing: listing, request: request),
+      ListingRequest(
+        listing: listing,
+        request: request,
+        variantLabel: variantLabel,
+      ),
       ..._userRequests,
     ];
     notifyListeners();
@@ -36,7 +47,5 @@ class RequestProvider extends ChangeNotifier {
     return true;
   }
 
-  /// Refresh after this user posted a stock report: their open requests for that
-  /// listing are now answered.
   Future<void> refresh(String userId) => fetchUserRequests(userId);
 }

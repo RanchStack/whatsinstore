@@ -85,7 +85,7 @@ class ResultsPage extends StatelessWidget {
                 child: ListView.builder(
                   itemCount: searchResults.length,
                   itemBuilder: (context, index) {
-                    final Listing listing = searchResults[index];
+                    final ProductListing listing = searchResults[index];
 
                     return ProductTile(listing: listing);
                   },
