@@ -6,6 +6,7 @@ import 'package:whats_in_store_app/models/product.dart';
 import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/providers/user_provider.dart';
 
 class MockRequestProvider extends Mock implements RequestProvider {}
 
@@ -37,7 +38,13 @@ void main() {
           create: (_) => ProductProvider()..setProduct(testProduct),
           child: ChangeNotifierProvider<RequestProvider>(
             create: (_) => mockRequestProvider,
-            child: ProductPage(),
+            child: ChangeNotifierProvider<UserProvider>(
+              create: (_) => UserProvider(),
+              child: ChangeNotifierProvider<UserProvider>(
+                create: (_) => UserProvider(),
+                child: ProductPage(),
+              ),
+            ),
           ),
         ),
       );
@@ -61,7 +68,10 @@ void main() {
             create: (_) => ProductProvider(),
             child: ChangeNotifierProvider<RequestProvider>(
               create: (_) => mockRequestProvider,
-              child: ProductPage(),
+              child: ChangeNotifierProvider<UserProvider>(
+                create: (_) => UserProvider(),
+                child: ProductPage(),
+              ),
             ),
           ),
         ),

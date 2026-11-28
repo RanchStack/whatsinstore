@@ -69,13 +69,15 @@ class RequestTile extends StatelessWidget {
                       color: Colors.grey.shade800,
                       size: 24,
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       final requestProvider = Provider.of<RequestProvider>(
                         context,
                         listen: false,
                       );
-                      requestProvider.removeRequest(product); 
-                      onRequestDeleted?.call();
+                      final deleted = await requestProvider.removeRequest(
+                        product,
+                      );
+                      if (deleted) onRequestDeleted?.call();
                     },
                   ),
                   SizedBox(height: 3),

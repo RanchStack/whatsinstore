@@ -51,7 +51,7 @@ class RequestController {
   Future<void> decativateRequest(String requestId) async {
     final db = await database;
 
-    await db.collection('/$tableName').doc(requestId).update({'active': false});
+    await db.collection('/$tableName').doc(requestId).update({'isActive': false});
   }
 
   Future<bool> deleteRequest(String productId, String requestId) async {

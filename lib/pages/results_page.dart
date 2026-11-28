@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/models/product_update_request.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
-import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/widgets/product_tile.dart';
 
@@ -24,9 +23,7 @@ class ResultsPage extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.home),
             onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (context) => const HomePage()));
+              Navigator.of(context).popUntil((route) => route.isFirst);
             },
           ),
         ],

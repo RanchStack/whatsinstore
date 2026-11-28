@@ -50,7 +50,7 @@ class _ProductDetailsState extends State<ProductDetails> {
       _sizeController.text = _product!.size ?? '';
       _colorController.text = _product!.color ?? '';
       _flavorController.text = _product!.flavor ?? '';
-      _priceController.text = _product!.price.toString();
+      _priceController.text = _product!.price?.toStringAsFixed(2) ?? '';
       _quantityController.text = _product!.quantity?.toString() ?? '';
       _selectedStockLevel = _product!.stockLevel ?? '';
     }
@@ -103,56 +103,45 @@ class _ProductDetailsState extends State<ProductDetails> {
               : null,
       price:
           _priceController.text.trim().isNotEmpty
-              ? double.parse(_priceController.text)
-              : 0.00,
+              ? double.parse(_priceController.text.trim())
+              : null,
       quantity:
           _quantityController.text.trim().isNotEmpty
-              ? int.parse(_quantityController.text)
+              ? int.parse(_quantityController.text.trim())
               : null,
       stockLevel: _selectedStockLevel,
       lastUpdated: DateTime.now(),
       isRequested: false,
     );
 
-    if (_product == null) {
-      try {
-        Provider.of<ProductProvider>(context, listen: false).addProduct(
-          newProduct,
-          null,
-          // imageFile - firestore not setup for photos
-        );
-        Provider.of<ProductProvider>(
-          context,
-          listen: false,
-        ).setProduct(newProduct);
-      } catch (ex) {
-        _errorMessage = ex.toString();
-      }
+    final productProvider = Provider.of<ProductProvider>(
+      context,
+      listen: false,
+    );
+    final requestProvider = Provider.of<RequestProvider>(
+      context,
+      listen: false,
+    );
 
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, ProductPage.routeName);
-      }
-    } else {
-      try {
-        Provider.of<ProductProvider>(context, listen: false).updateProduct(
-          newProduct,
-          null,
-          // imageFile - firestore not setup for photos
-        );
-        Provider.of<RequestProvider>(
-          context,
-          listen: false,
-        ).updateProductInRequests(newProduct);
-        Provider.of<ProductProvider>(
-          context,
-          listen: false,
-        ).setProduct(newProduct);
-      } catch (ex) {
-        _errorMessage = ex.toString();
-      }
+    setState(() => _errorMessage = null);
 
+    try {
+      if (_product == null) {
+        // addProduct stores the saved product (with its new id) in the provider.
+        // Photo upload is re-enabled with Supabase Storage (Stage 0).
+        await productProvider.addProduct(newProduct, null);
+        if (mounted) {
+          Navigator.pushReplacementNamed(context, ProductPage.routeName);
+        }
+      } else {
+        await productProvider.updateProduct(newProduct, null);
+        final saved = productProvider.product;
+        if (saved != null) requestProvider.updateProductInRequests(saved);
+        if (mounted) Navigator.pop(context);
+      }
+    } catch (ex) {
       if (mounted) {
-        Navigator.pop(context);
+        setState(() => _errorMessage = 'Could not save product: $ex');
       }
     }
   }
@@ -173,6 +162,12 @@ class _ProductDetailsState extends State<ProductDetails> {
               ElevatedButton(
                 style: ElevatedButton.styleFrom(minimumSize: Size(70, 70)),
                 onPressed: () async {
+                  if (globalCameras.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('No camera available')),
+                    );
+                    return;
+                  }
                   imageFile = await Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -291,8 +286,8 @@ class _ProductDetailsState extends State<ProductDetails> {
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return null;
-                  } else if (double.tryParse(value) == null) {
-                    return "Enter a valid number";
+                  } else if (int.tryParse(value.trim()) == null) {
+                    return "Enter a whole number";
                   }
                   return null;
                 },

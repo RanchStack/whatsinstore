@@ -18,7 +18,11 @@ late final List<CameraDescription> globalCameras;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  globalCameras = await availableCameras();
+  try {
+    globalCameras = await availableCameras();
+  } catch (_) {
+    globalCameras = [];
+  }
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(

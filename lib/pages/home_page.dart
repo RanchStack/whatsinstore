@@ -61,10 +61,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<UserProvider>(context, listen: false).setProfile();
-    });
-
     final userProvider = Provider.of<UserProvider>(context);
     final username = userProvider.username;
     final email = userProvider.email;

@@ -69,11 +69,11 @@ class Product {
       size: map['size'],
       color: map['color'],
       flavor: map['flavor'],
-      price: (map['price'] as num).toDouble(),
+      price: (map['price'] as num?)?.toDouble(),
       stockLevel: map['stockLevel'],
       quantity: map['quantity'] as int?,
       lastUpdated: (map['lastUpdated'] as Timestamp).toDate(),
-      isRequested: (map['isRequested'] as bool),
+      isRequested: (map['isRequested'] as bool?) ?? false,
     );
   }
 }

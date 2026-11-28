@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/pages/results_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 
@@ -40,9 +39,7 @@ class _SearchPageState extends State<SearchPage> {
           IconButton(
             icon: const Icon(Icons.home),
             onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (context) => const HomePage()));
+              Navigator.of(context).popUntil((route) => route.isFirst);
             },
           ),
         ],
@@ -95,7 +92,7 @@ class _SearchPageState extends State<SearchPage> {
     };
     final Map<String, String> sortOptions = {
       'name': 'Name',
-      'lastUpdate': 'Last Updated',
+      'lastUpdated': 'Last Updated',
       'isRequested': 'Active Request',
     };
 

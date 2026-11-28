@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/models/product.dart';
 import 'package:whats_in_store_app/models/product_update_request.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
+import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/widgets/product_tile.dart';
 
 void main() {
@@ -34,9 +36,12 @@ void main() {
         product: product,
         request: request,
       );
-      app = MaterialApp(
-        home: Scaffold(
-          body: ProductTile(productUpdateRequest: productUpdateRequest),
+      app = ChangeNotifierProvider<ProductProvider>(
+        create: (_) => ProductProvider(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: ProductTile(productUpdateRequest: productUpdateRequest),
+          ),
         ),
       );
     });

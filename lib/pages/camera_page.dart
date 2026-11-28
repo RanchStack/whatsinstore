@@ -1,6 +1,5 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import 'package:whats_in_store_app/pages/home_page.dart';
 
 class CameraPage extends StatefulWidget {
   const CameraPage({required this.cameras, super.key});
@@ -71,9 +70,7 @@ class _CameraPageState extends State<CameraPage> {
           IconButton(
             icon: const Icon(Icons.home),
             onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (context) => const HomePage()));
+              Navigator.of(context).popUntil((route) => route.isFirst);
             },
           ),
         ],

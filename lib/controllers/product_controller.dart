@@ -168,12 +168,15 @@ class ProductController {
 
     if (sortBy == 'name') {
       productList.sort((a, b) => a.product.name.compareTo(b.product.name));
-    } else if (sortBy == 'lastUpdated') {
+    } else if (sortBy == 'lastupdated') {
       productList.sort(
         (a, b) => b.product.lastUpdated.compareTo(a.product.lastUpdated),
       );
-    } else if (sortBy == 'isRequested') {
-      productList.sort((a, b) => a.product.isRequested ? -1 : 1);
+    } else if (sortBy == 'isrequested') {
+      productList.sort((a, b) {
+        if (a.product.isRequested == b.product.isRequested) return 0;
+        return a.product.isRequested ? -1 : 1;
+      });
     }
 
     return productList;

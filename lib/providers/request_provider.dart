@@ -20,7 +20,7 @@ class RequestProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addRequest(Product product, String userId) async {
+  Future<void> addRequest(Product product, String userId) async {
     final newRequest = await _requestController.createRequest(product.id!, userId);
 
     ProductUpdateRequest newProductUpdateRequest = ProductUpdateRequest(
@@ -33,7 +33,7 @@ class RequestProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void removeRequest(ProductUpdateRequest request) async {
+  Future<bool> removeRequest(ProductUpdateRequest request) async {
     final productId = request.product.id!;
     bool wasDeleted = await _requestController.deleteRequest(
       productId,
@@ -50,7 +50,9 @@ class RequestProvider extends ChangeNotifier {
 
       notifyListeners();
     }
+    return wasDeleted;
   }
+
   void updateProductInRequests(Product product) {
     for (int i = 0; i < _userRequests.length; i++) {
       if (_userRequests[i].product.id == product.id) {

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/widgets/product_details.dart';
 
 class StockUpdatePage extends StatelessWidget {
@@ -16,9 +15,7 @@ class StockUpdatePage extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.home),
             onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (context) => const HomePage()));
+              Navigator.of(context).popUntil((route) => route.isFirst);
             },
           ),
         ],

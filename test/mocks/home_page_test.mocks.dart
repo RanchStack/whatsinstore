@@ -126,16 +126,22 @@ class MockRequestProvider extends _i1.Mock implements _i6.RequestProvider {
           as _i3.Future<void>);
 
   @override
-  void addRequest(_i8.Product? product, String? userId) => super.noSuchMethod(
-    Invocation.method(#addRequest, [product, userId]),
-    returnValueForMissingStub: null,
-  );
+  _i3.Future<void> addRequest(_i8.Product? product, String? userId) =>
+      (super.noSuchMethod(
+            Invocation.method(#addRequest, [product, userId]),
+            returnValue: _i3.Future<void>.value(),
+            returnValueForMissingStub: _i3.Future<void>.value(),
+          )
+          as _i3.Future<void>);
 
   @override
-  void removeRequest(_i7.ProductUpdateRequest? request) => super.noSuchMethod(
-    Invocation.method(#removeRequest, [request]),
-    returnValueForMissingStub: null,
-  );
+  _i3.Future<bool> removeRequest(_i7.ProductUpdateRequest? request) =>
+      (super.noSuchMethod(
+            Invocation.method(#removeRequest, [request]),
+            returnValue: _i3.Future<bool>.value(false),
+            returnValueForMissingStub: _i3.Future<bool>.value(false),
+          )
+          as _i3.Future<bool>);
 
   @override
   void updateProductInRequests(_i8.Product? product) => super.noSuchMethod(

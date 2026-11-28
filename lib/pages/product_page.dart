@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/request_controller.dart';
 import 'package:whats_in_store_app/models/product.dart';
-import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/pages/stock_update_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
@@ -29,13 +28,9 @@ class ProductPage extends StatelessWidget {
     bool userHasRequest = await controller.userHasRequest(product.id!, userId);
 
     if (userHasRequest == false) {
+      await requestProvider.addRequest(product, userId);
       if (context.mounted) {
-        Provider.of<RequestProvider>(
-          context,
-          listen: false,
-        ).addRequest(product, userId);
-
-        final request = context.read<RequestProvider>().userRequest;
+        final request = requestProvider.userRequest;
         product.isRequested = true;
         context.read<ProductProvider>().setProduct(product, request);
       }
@@ -67,9 +62,7 @@ class ProductPage extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.home),
             onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (context) => const HomePage()));
+              Navigator.of(context).popUntil((route) => route.isFirst);
             },
           ),
         ],
