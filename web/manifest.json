@@ -1,11 +1,11 @@
 {
-    "name": "whats_in_store_app",
-    "short_name": "whats_in_store_app",
+    "name": "What's In Store",
+    "short_name": "What's In Store",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "See what's in stock at local stores right now.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
