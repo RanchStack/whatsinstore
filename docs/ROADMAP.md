@@ -67,7 +67,9 @@ can only post for their store, etc.).
 - [ ] Web build deployed as a PWA on **Cloudflare Pages**
 - [ ] GitHub Actions CI: analyze + tests on every push
 - [x] Real app id (`ca.whatsinstore.app`) and app name
-- [ ] App icon
+- [x] App icon
+- [x] Runs in Chrome and the iOS simulator; sign-up and login tested with a real account
+- [x] Theme: indigo / golden yellow / spring green / vibrant rose / white (final branding on `brand/logo`)
 
 ## Stage 1 — The core loop (shoppers)
 
@@ -78,6 +80,7 @@ can only post for their store, etc.).
       "still there" / "gone" confirmations
 - [ ] Barcode scanning (`mobile_scanner`) → autofill from Open Food Facts family; manual entry
       for everything else
+- [ ] Stock-level labels on search results and request lists (Lots / Some / Few left / Sold out)
 - [ ] Open requests feed per store ("3 people want checks at this store")
 - [ ] Push notifications via **Firebase Cloud Messaging** (request answered, watched item seen)
 
