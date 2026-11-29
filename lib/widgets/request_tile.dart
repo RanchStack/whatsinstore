@@ -55,7 +55,7 @@ class RequestTile extends StatelessWidget {
                       style:
                           request.isAnswered
                               ? textTheme.bodySmall?.copyWith(
-                                color: AppColors.tealDeep,
+                                color: AppColors.availabilityInk,
                                 fontWeight: FontWeight.w600,
                               )
                               : muted,

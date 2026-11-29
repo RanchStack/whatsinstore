@@ -199,15 +199,12 @@ class _ProductPageState extends State<ProductPage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.tealWash,
+                          color: AppColors.discoveryWash,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
-                              Icons.query_stats,
-                              color: AppColors.tealDeep,
-                            ),
+                            const Icon(Icons.query_stats, color: AppColors.ink),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
@@ -281,7 +278,7 @@ class _StoreCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            const Icon(Icons.storefront_outlined, color: AppColors.tealDeep),
+            const Icon(Icons.storefront_outlined, color: AppColors.primary),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -300,7 +297,7 @@ class _StoreCard extends StatelessWidget {
                         const Icon(
                           Icons.verified,
                           size: 16,
-                          color: AppColors.teal,
+                          color: AppColors.primary,
                         ),
                       ],
                     ],
@@ -334,10 +331,11 @@ class _VariantStock extends StatelessWidget {
   const _VariantStock(this.variant);
 
   static (Color, Color) _levelColors(StockLevel? level) => switch (level) {
-    StockLevel.lots || StockLevel.some => (AppColors.teal, AppColors.charcoal),
-    StockLevel.few => (const Color(0xFFF2D27A), AppColors.charcoal),
-    StockLevel.none => (AppColors.bone, AppColors.muted),
-    null => (AppColors.bone, AppColors.muted),
+    StockLevel.lots ||
+    StockLevel.some => (AppColors.availability, AppColors.ink),
+    StockLevel.few => (AppColors.discovery, AppColors.ink),
+    StockLevel.none => (AppColors.surface, AppColors.muted),
+    null => (AppColors.surface, AppColors.muted),
   };
 
   @override
@@ -400,7 +398,7 @@ class _VariantStock extends StatelessWidget {
                     avatar: Icon(
                       Icons.verified,
                       size: 16,
-                      color: AppColors.tealDeep,
+                      color: AppColors.primary,
                     ),
                     label: Text('From the store'),
                   ),

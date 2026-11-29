@@ -20,11 +20,14 @@ class ProductImage extends StatelessWidget {
     final placeholder = Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: AppColors.bone, borderRadius: radius),
+      decoration: BoxDecoration(
+        color: AppColors.primaryWash,
+        borderRadius: radius,
+      ),
       child: Icon(
         Icons.shopping_basket_outlined,
         size: size * 0.45,
-        color: AppColors.teal,
+        color: AppColors.primary,
       ),
     );
     if (url == null) return placeholder;

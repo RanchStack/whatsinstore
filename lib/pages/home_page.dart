@@ -139,7 +139,7 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              color: AppColors.charcoal,
+              color: AppColors.primary,
               padding: const EdgeInsets.fromLTRB(20, 4, 8, 20),
               child: Row(
                 children: [
@@ -150,13 +150,13 @@ class _HomePageState extends State<HomePage> {
                         Text(
                           username ?? 'No Name',
                           style: textTheme.headlineSmall?.copyWith(
-                            color: AppColors.bone,
+                            color: Colors.white,
                           ),
                         ),
                         Text(
                           email ?? 'No Email',
                           style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.bone.withValues(alpha: 0.7),
+                            color: Colors.white.withValues(alpha: 0.8),
                           ),
                         ),
                       ],
@@ -164,7 +164,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   IconButton(
                     tooltip: 'Edit username',
-                    color: AppColors.teal,
+                    color: AppColors.discovery,
                     icon: const Icon(Icons.edit, size: 20.0),
                     onPressed: () => _showEditUsernameDialog(context),
                   ),
@@ -212,7 +212,7 @@ class _HomePageState extends State<HomePage> {
                               const Icon(
                                 Icons.inventory_2_outlined,
                                 size: 48,
-                                color: AppColors.teal,
+                                color: AppColors.primary,
                               ),
                               const SizedBox(height: 12),
                               const Text('No stock checks requested'),

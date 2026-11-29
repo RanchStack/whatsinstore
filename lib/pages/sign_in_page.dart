@@ -88,13 +88,13 @@ class _SignInPageState extends State<SignInPage> {
                         width: 84,
                         height: 84,
                         decoration: const BoxDecoration(
-                          color: AppColors.charcoal,
+                          color: AppColors.primary,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.shopping_basket_outlined,
                           size: 42,
-                          color: AppColors.teal,
+                          color: AppColors.discovery,
                         ),
                       ),
                     ),

@@ -1,51 +1,55 @@
 import 'package:flutter/material.dart';
 
-/// Ranchstack palette (from the logo), plus a deeper teal that keeps white text
-/// and small text readable (WCAG AA).
+/// Brand palette. Yellow and green are light, so text on them is always [ink],
+/// and green text on white uses [availabilityInk] (WCAG AA).
 class AppColors {
-  static const charcoal = Color(0xFF1E2121);
-  static const charcoalSoft = Color(0xFF353A3A);
-  static const bone = Color(0xFFF1EDEB);
-  static const page = Color(0xFFF7F5F3);
-  static const card = Color(0xFFFFFFFF);
-  static const line = Color(0xFFE2DDD9);
+  /// Primary: buttons, links, header, brand mark.
+  static const primary = Color(0xFF3634BD);
+  static const primaryWash = Color(0xFFEDEDFB);
 
-  /// Logo teal: accents, badges, selected chips. Not for small text on light backgrounds.
-  static const teal = Color(0xFF3DA1A5);
+  /// Discovery: requests, highlights, the main floating action.
+  static const discovery = Color(0xFFFFD02F);
+  static const discoveryWash = Color(0xFFFFF6D6);
 
-  /// Buttons, links and small teal text.
-  static const tealDeep = Color(0xFF277478);
-  static const tealWash = Color(0xFFDCEFEF);
+  /// Availability: in stock, answered.
+  static const availability = Color(0xFF55DE80);
+  static const availabilityInk = Color(0xFF1C7A3E);
 
-  static const muted = Color(0xFF5F6463);
-  static const error = Color(0xFFB4474A);
+  /// Canvas: page and card background.
+  static const canvas = Color(0xFFFFFFFF);
+  static const surface = Color(0xFFF5F5FA);
+  static const line = Color(0xFFE4E4EE);
+
+  static const ink = Color(0xFF1B1B2F);
+  static const muted = Color(0xFF5E5E72);
+  static const error = Color(0xFFC0392B);
 }
 
 ThemeData buildTheme() {
   const scheme = ColorScheme(
     brightness: Brightness.light,
-    primary: AppColors.tealDeep,
+    primary: AppColors.primary,
     onPrimary: Colors.white,
-    primaryContainer: AppColors.tealWash,
-    onPrimaryContainer: AppColors.charcoal,
-    secondary: AppColors.charcoal,
-    onSecondary: AppColors.bone,
-    secondaryContainer: AppColors.tealWash,
-    onSecondaryContainer: AppColors.charcoal,
-    tertiary: AppColors.teal,
-    onTertiary: AppColors.charcoal,
+    primaryContainer: AppColors.primaryWash,
+    onPrimaryContainer: AppColors.ink,
+    secondary: AppColors.discovery,
+    onSecondary: AppColors.ink,
+    secondaryContainer: AppColors.discoveryWash,
+    onSecondaryContainer: AppColors.ink,
+    tertiary: AppColors.availability,
+    onTertiary: AppColors.ink,
     error: AppColors.error,
     onError: Colors.white,
-    surface: AppColors.page,
-    onSurface: AppColors.charcoal,
+    surface: AppColors.canvas,
+    onSurface: AppColors.ink,
     onSurfaceVariant: AppColors.muted,
     outline: AppColors.line,
     outlineVariant: AppColors.line,
-    surfaceContainerLowest: AppColors.card,
-    surfaceContainerLow: AppColors.card,
-    surfaceContainer: AppColors.bone,
-    surfaceContainerHigh: AppColors.bone,
-    surfaceContainerHighest: AppColors.bone,
+    surfaceContainerLowest: AppColors.canvas,
+    surfaceContainerLow: AppColors.canvas,
+    surfaceContainer: AppColors.surface,
+    surfaceContainerHigh: AppColors.surface,
+    surfaceContainerHighest: AppColors.surface,
   );
 
   final rounded = RoundedRectangleBorder(
@@ -54,36 +58,39 @@ ThemeData buildTheme() {
   final base = ThemeData(useMaterial3: true, colorScheme: scheme);
 
   return base.copyWith(
-    scaffoldBackgroundColor: AppColors.page,
+    scaffoldBackgroundColor: AppColors.canvas,
     textTheme: base.textTheme
-        .apply(bodyColor: AppColors.charcoal, displayColor: AppColors.charcoal)
+        .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink)
         .copyWith(
           headlineMedium: base.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w700,
-            color: AppColors.charcoal,
+            color: AppColors.ink,
           ),
           headlineSmall: base.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w700,
-            color: AppColors.charcoal,
+            color: AppColors.ink,
           ),
           titleMedium: base.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
-            color: AppColors.charcoal,
+            color: AppColors.ink,
           ),
         ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.charcoal,
-      foregroundColor: AppColors.bone,
+      backgroundColor: AppColors.canvas,
+      foregroundColor: AppColors.ink,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
+      scrolledUnderElevation: 0,
+      shape: Border(bottom: BorderSide(color: AppColors.line)),
       centerTitle: false,
       titleTextStyle: TextStyle(
-        color: AppColors.bone,
+        color: AppColors.ink,
         fontSize: 20,
         fontWeight: FontWeight.w600,
       ),
     ),
     cardTheme: CardThemeData(
-      color: AppColors.card,
+      color: AppColors.canvas,
       elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 5),
       shape: RoundedRectangleBorder(
@@ -93,7 +100,7 @@ ThemeData buildTheme() {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.tealDeep,
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         iconColor: Colors.white,
         elevation: 0,
@@ -104,8 +111,8 @@ ThemeData buildTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.charcoal,
-        side: const BorderSide(color: AppColors.charcoal),
+        foregroundColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.primary, width: 1.5),
         minimumSize: const Size(64, 48),
         shape: rounded,
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
@@ -113,41 +120,42 @@ ThemeData buildTheme() {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: AppColors.tealDeep,
+        foregroundColor: AppColors.primary,
         textStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: AppColors.charcoal,
-      foregroundColor: AppColors.bone,
+      backgroundColor: AppColors.discovery,
+      foregroundColor: AppColors.ink,
+      elevation: 2,
       shape: rounded,
     ),
     chipTheme: base.chipTheme.copyWith(
-      backgroundColor: AppColors.card,
-      selectedColor: AppColors.tealWash,
+      backgroundColor: AppColors.canvas,
+      selectedColor: AppColors.primaryWash,
       side: const BorderSide(color: AppColors.line),
-      labelStyle: const TextStyle(color: AppColors.charcoal),
+      labelStyle: const TextStyle(color: AppColors.ink),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
     inputDecorationTheme: const InputDecorationTheme(
-      floatingLabelStyle: TextStyle(color: AppColors.tealDeep),
+      floatingLabelStyle: TextStyle(color: AppColors.primary),
       focusedBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: AppColors.tealDeep, width: 2),
+        borderSide: BorderSide(color: AppColors.primary, width: 2),
       ),
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: AppColors.teal,
+      color: AppColors.primary,
     ),
     snackBarTheme: const SnackBarThemeData(
-      backgroundColor: AppColors.charcoal,
-      contentTextStyle: TextStyle(color: AppColors.bone),
+      backgroundColor: AppColors.ink,
+      contentTextStyle: TextStyle(color: Colors.white),
       behavior: SnackBarBehavior.floating,
     ),
     dividerTheme: const DividerThemeData(color: AppColors.line),
   );
 }
 
-/// Small teal pill with an icon, used for "requested" / "answered" badges.
+/// Small yellow pill with an icon, used for "requested" / "answered" badges.
 class AppBadge extends StatelessWidget {
   final IconData icon;
   final String? label;
@@ -162,19 +170,19 @@ class AppBadge extends StatelessWidget {
         vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: AppColors.teal,
+        color: AppColors.discovery,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.white, size: 18),
+          Icon(icon, color: AppColors.ink, size: 18),
           if (label != null) ...[
             const SizedBox(width: 4),
             Text(
               label!,
               style: const TextStyle(
-                color: AppColors.charcoal,
+                color: AppColors.ink,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
