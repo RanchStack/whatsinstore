@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:whats_in_store_app/brand/logo.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/theme.dart';
@@ -83,28 +84,9 @@ class _SignInPageState extends State<SignInPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        decoration: const BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.shopping_basket_outlined,
-                          size: 42,
-                          color: AppColors.discovery,
-                        ),
-                      ),
-                    ),
+                    // The primary stacked logo, as the splash ends on it.
+                    const SizedBox(height: 140, child: BrandLogo()),
                     const SizedBox(height: 16),
-                    Text(
-                      "What's In Store",
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 4),
                     Text(
                       'See what\'s on the shelf before you go.',
                       textAlign: TextAlign.center,

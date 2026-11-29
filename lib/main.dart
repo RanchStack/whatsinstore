@@ -50,7 +50,7 @@ class MainApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: "What's In Store",
+      title: 'whatsinstore',
       theme: buildTheme(),
       // The brand splash plays over the app while it loads underneath.
       builder: (context, child) => SplashGate(child: child!),

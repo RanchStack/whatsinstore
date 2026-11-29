@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:whats_in_store_app/brand/wordmark.dart';
 
 /// Brand palette. Text on yellow and green is always [ink]; text on solid rose
 /// is white. Green/rose text on white uses the *Ink shades (WCAG AA).
@@ -63,7 +64,12 @@ ThemeData buildTheme() {
   final rounded = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(12),
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+  // Nunito throughout, the same family as the wordmark.
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    fontFamily: WordmarkStyle.fontFamily,
+  );
 
   return base.copyWith(
     scaffoldBackgroundColor: AppColors.canvas,

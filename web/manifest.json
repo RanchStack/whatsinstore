@@ -1,6 +1,6 @@
 {
-    "name": "What's In Store",
-    "short_name": "What's In Store",
+    "name": "whatsinstore",
+    "short_name": "whatsinstore",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",

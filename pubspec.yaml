@@ -24,7 +24,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Wordmark font (SIL Open Font License, see assets/fonts/OFL-Nunito.txt).
+  # App and wordmark font (SIL Open Font License, see assets/fonts/OFL-Nunito.txt).
   # Variable font; weight is set with FontVariation.
   fonts:
     - family: Nunito
