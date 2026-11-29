@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:whats_in_store_app/brand/brand_palette.dart';
 import 'package:whats_in_store_app/brand/geometry/mark_body.dart';
 import 'package:whats_in_store_app/brand/logo.dart';
 
@@ -25,6 +26,16 @@ void main() {
     },
   );
 
+  test('on indigo, the pin and bag are white', () {
+    const p = BrandPalette();
+    final c = LogoColors.of(p, LogoSurface.indigo);
+    expect(c.pin, p.white);
+    expect(c.interior, p.indigo);
+    expect(c.bag, p.white);
+    expect(c.letters, p.white);
+    expect(c.period, p.yellow);
+  });
+
   testWidgets('every logo variant renders', (tester) async {
     for (final v in LogoVariant.values) {
       await tester.pumpWidget(
@@ -32,7 +43,7 @@ void main() {
           child: SizedBox(
             width: 300,
             height: 200,
-            child: BrandLogo(variant: v),
+            child: BrandLogo(variant: v, surface: LogoSurface.indigo),
           ),
         ),
       );

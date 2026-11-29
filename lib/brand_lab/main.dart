@@ -5,10 +5,12 @@
 //   (or -d macos)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:whats_in_store_app/brand/brand_palette.dart';
 import 'package:whats_in_store_app/brand/geometry/shopping_bag.dart';
 import 'package:whats_in_store_app/brand/logo.dart';
 import 'package:whats_in_store_app/brand/wordmark.dart';
 import 'package:whats_in_store_app/brand_lab/controls.dart';
+import 'package:whats_in_store_app/brand_lab/splash_player.dart';
 import 'package:whats_in_store_app/theme.dart';
 
 void main() => runApp(
@@ -285,6 +287,9 @@ class _Preview extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(32),
       children: [
+        const _Section('Splash animation'),
+        SplashPlayer(spec: spec),
+
         const _Section('Primary stacked logo'),
         SizedBox(height: 340, child: BrandLogo(spec: spec)),
 
@@ -302,6 +307,21 @@ class _Preview extends StatelessWidget {
           child: SizedBox(
             height: 36,
             child: BrandLogo(spec: spec, variant: LogoVariant.horizontal),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(
+            color: spec.palette.indigo,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: BrandLogo(
+            spec: spec,
+            variant: LogoVariant.horizontal,
+            surface: LogoSurface.indigo,
           ),
         ),
 
@@ -332,8 +352,12 @@ class _Preview extends StatelessWidget {
                 px,
                 child: BrandLogo(spec: spec, variant: LogoVariant.icon),
               ),
-            for (final bg in [spec.palette.white, spec.palette.yellow])
-              _AppIconTile(spec: spec, background: bg),
+            _AppIconTile(spec: spec, label: 'app icon · white'),
+            _AppIconTile(
+              spec: spec,
+              label: 'app icon · indigo',
+              inverted: true,
+            ),
           ],
         ),
       ],
@@ -372,11 +396,17 @@ class _Sized extends StatelessWidget {
   );
 }
 
-/// The icon on a rounded app-icon tile.
+/// The icon on a rounded app-icon tile: indigo pin on white, or (inverted)
+/// white pin and bag on indigo.
 class _AppIconTile extends StatelessWidget {
   final LogoSpec spec;
-  final Color background;
-  const _AppIconTile({required this.spec, required this.background});
+  final String label;
+  final bool inverted;
+  const _AppIconTile({
+    required this.spec,
+    required this.label,
+    this.inverted = false,
+  });
 
   @override
   Widget build(BuildContext context) => Column(
@@ -387,17 +417,18 @@ class _AppIconTile extends StatelessWidget {
         height: 96,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: background,
+          color: inverted ? spec.palette.indigo : spec.palette.white,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.line),
+          border: inverted ? null : Border.all(color: AppColors.line),
         ),
-        child: BrandLogo(spec: spec, variant: LogoVariant.icon),
+        child: BrandLogo(
+          spec: spec,
+          variant: LogoVariant.icon,
+          surface: inverted ? LogoSurface.indigo : LogoSurface.light,
+        ),
       ),
       const SizedBox(height: 6),
-      const Text(
-        'app icon',
-        style: TextStyle(fontSize: 11, color: AppColors.muted),
-      ),
+      Text(label, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
     ],
   );
 }

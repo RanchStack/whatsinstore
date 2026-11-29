@@ -42,9 +42,9 @@ class LogoSpec {
     this.handleLength = 2.003,
     this.bag = const ShoppingBag(),
     this.wordmark = const WordmarkStyle(),
-    this.stackedIconSize = 1.9,
+    this.stackedIconSize = 1.651,
     this.stackedGap = 0.202,
-    this.horizontalIconSize = 1.154,
+    this.horizontalIconSize = 0.997,
     this.horizontalGap = 0.201,
   });
 
@@ -100,22 +100,21 @@ void paintMark(
   required LogoSpec spec,
   required Offset centre,
   required double radius,
-  bool showBag = true,
+  LogoSurface surface = LogoSurface.light,
 }) {
+  final colors = LogoColors.of(spec.palette, surface);
   canvas.save();
   canvas.translate(centre.dx, centre.dy);
   canvas.scale(radius);
-  canvas.drawPath(body.body(), Paint()..color = spec.palette.indigo);
-  canvas.drawOval(body.interior, Paint()..color = spec.palette.white);
-  if (showBag) {
-    spec.bag.paint(
-      canvas,
-      centre: Offset.zero,
-      radius: body.innerRadius,
-      fill: spec.palette.yellow,
-      detail: spec.palette.white,
-    );
-  }
+  canvas.drawPath(body.body(), Paint()..color = colors.pin);
+  canvas.drawOval(body.interior, Paint()..color = colors.interior);
+  spec.bag.paint(
+    canvas,
+    centre: Offset.zero,
+    radius: body.innerRadius,
+    fill: colors.bag,
+    detail: colors.bagDots,
+  );
   canvas.restore();
 }
 
@@ -125,16 +124,18 @@ enum LogoVariant { stacked, horizontal, icon, search }
 class BrandLogo extends StatelessWidget {
   final LogoSpec spec;
   final LogoVariant variant;
+  final LogoSurface surface;
 
   const BrandLogo({
     super.key,
     this.spec = const LogoSpec(),
     this.variant = LogoVariant.stacked,
+    this.surface = LogoSurface.light,
   });
 
   @override
   Widget build(BuildContext context) {
-    final painter = _LogoPainter(spec, variant);
+    final painter = _LogoPainter(spec, variant, surface);
     return Semantics(
       label: 'whatsinstore',
       textDirection: TextDirection.ltr,
@@ -148,13 +149,14 @@ class BrandLogo extends StatelessWidget {
 
 /// Lays logos out at a reference font size; [BrandLogo] scales the result.
 class _LogoPainter extends CustomPainter {
-  static const _fontSize = 100.0;
+  static const _fontSize = StackedLayout.fontSize;
 
   final LogoSpec spec;
   final LogoVariant variant;
+  final LogoSurface surface;
   late final Size intrinsicSize = _layout(null);
 
-  _LogoPainter(this.spec, this.variant);
+  _LogoPainter(this.spec, this.variant, this.surface);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -177,16 +179,18 @@ class _LogoPainter extends CustomPainter {
             spec: spec,
             centre: -b.topLeft * r,
             radius: r,
+            surface: surface,
           );
         }
         return b.size * r;
 
       case LogoVariant.stacked:
       case LogoVariant.horizontal:
+        final colors = LogoColors.of(spec.palette, surface);
         final word = spec.wordmark.layout(
           _fontSize,
-          letters: spec.palette.indigo,
-          period: spec.palette.yellow,
+          letters: colors.letters,
+          period: colors.period,
         );
         try {
           return variant == LogoVariant.stacked
@@ -199,26 +203,9 @@ class _LogoPainter extends CustomPainter {
   }
 
   Size _stacked(Canvas? canvas, WordmarkLayout word) {
-    final pin = spec.pin;
-    final b = pin.outline().getBounds();
-    final r = spec.stackedIconSize * _fontSize / b.width;
-    final iconSize = b.size * r;
-    final gap = spec.stackedGap * _fontSize;
-    final width = math.max(iconSize.width, word.size.width);
-    if (canvas != null) {
-      paintMark(
-        canvas,
-        body: pin,
-        spec: spec,
-        centre: Offset(width / 2, -b.top * r),
-        radius: r,
-      );
-      word.paint(
-        canvas,
-        Offset((width - word.size.width) / 2, iconSize.height + gap),
-      );
-    }
-    return Size(width, iconSize.height + gap + word.size.height);
+    final layout = StackedLayout(spec, word);
+    if (canvas != null) layout.paint(canvas, surface: surface);
+    return layout.size;
   }
 
   Size _horizontal(Canvas? canvas, WordmarkLayout word) {
@@ -239,6 +226,7 @@ class _LogoPainter extends CustomPainter {
         spec: spec,
         centre: Offset(iconSize.width / 2, iconTop - top - b.top * r),
         radius: r,
+        surface: surface,
       );
       word.paint(canvas, Offset(iconSize.width + gap, -top));
     }
@@ -247,5 +235,49 @@ class _LogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LogoPainter old) =>
-      old.spec != spec || old.variant != variant;
+      old.spec != spec || old.variant != variant || old.surface != surface;
+}
+
+/// Where everything sits in the primary stacked logo, at [fontSize]. The
+/// splash animation ends on exactly this layout.
+class StackedLayout {
+  static const fontSize = 100.0;
+
+  final LogoSpec spec;
+  final WordmarkLayout word;
+
+  /// Centre and outer radius of the pin's head.
+  late final Offset pinCentre;
+  late final double pinRadius;
+
+  /// Top-left of the wordmark.
+  late final Offset wordOffset;
+
+  late final Size size;
+
+  StackedLayout(this.spec, this.word) {
+    final b = spec.pin.outline().getBounds();
+    pinRadius = spec.stackedIconSize * fontSize / b.width;
+    final iconHeight = b.height * pinRadius;
+    final width = math.max(b.width * pinRadius, word.size.width);
+    pinCentre = Offset(width / 2, -b.top * pinRadius);
+    wordOffset = Offset(
+      (width - word.size.width) / 2,
+      iconHeight + spec.stackedGap * fontSize,
+    );
+    size = Size(width, wordOffset.dy + word.size.height);
+  }
+
+  /// Paints the logo. [word] must have been laid out in [surface]'s colours.
+  void paint(Canvas canvas, {LogoSurface surface = LogoSurface.light}) {
+    paintMark(
+      canvas,
+      body: spec.pin,
+      spec: spec,
+      centre: pinCentre,
+      radius: pinRadius,
+      surface: surface,
+    );
+    word.paint(canvas, wordOffset);
+  }
 }
