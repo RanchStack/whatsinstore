@@ -34,6 +34,22 @@ class AppColors {
   static const error = roseInk;
 }
 
+/// The type split: Nunito (the theme default) for headings and body text;
+/// Roboto in spaced capitals for taglines and small labels. Pass the text
+/// already in capitals (e.g. `'...'.toUpperCase()`).
+class AppText {
+  /// Spaced capitals in Roboto: taglines, eyebrows, small section labels.
+  static TextStyle caps({double size = 12, Color color = AppColors.muted}) =>
+      TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        letterSpacing: size * 0.14,
+        height: 1.3,
+        color: color,
+      );
+}
+
 ThemeData buildTheme() {
   const scheme = ColorScheme(
     brightness: Brightness.light,

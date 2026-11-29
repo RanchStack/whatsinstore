@@ -86,13 +86,11 @@ class _SignInPageState extends State<SignInPage> {
                   children: [
                     // The primary stacked logo, as the splash ends on it.
                     const SizedBox(height: 140, child: BrandLogo()),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
                     Text(
-                      'See what\'s on the shelf before you go.',
+                      'See what’s on the shelf before you go.'.toUpperCase(),
                       textAlign: TextAlign.center,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(color: AppColors.muted),
+                      style: AppText.caps(),
                     ),
                     const SizedBox(height: 24),
                     Text(

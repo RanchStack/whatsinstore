@@ -24,8 +24,11 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # App and wordmark font (SIL Open Font License, see assets/fonts/OFL-Nunito.txt).
-  # Variable font; weight is set with FontVariation.
+  # Nunito: the app and wordmark font. Roboto: spaced capitals for taglines
+  # and small labels (AppText.caps). Both SIL Open Font License, see
+  # assets/fonts/OFL-*.txt. Variable fonts; FontWeight sets the weight.
   fonts:
     - family: Nunito
       fonts: [{asset: assets/fonts/Nunito.ttf}]
+    - family: Roboto
+      fonts: [{asset: assets/fonts/Roboto.ttf}]
