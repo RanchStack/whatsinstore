@@ -3,6 +3,7 @@ import 'package:whats_in_store_app/brand/logo.dart';
 import 'package:whats_in_store_app/brand/splash/brand_splash.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/pages/reset_password_page.dart';
 import 'package:whats_in_store_app/theme.dart';
 
 class SignInPage extends StatefulWidget {
@@ -127,6 +128,7 @@ class _SignInPageState extends State<SignInPage> {
                                   ? 'Enter your email'
                                   : null,
                     ),
+                    const SizedBox(height: 12),
                     TextFormField(
                       key: const ValueKey('password'),
                       controller: _passwordController,
@@ -144,7 +146,28 @@ class _SignInPageState extends State<SignInPage> {
                                   : null,
                       onFieldSubmitted: (_) => _submit(),
                     ),
+                    if (!_isSignUp)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          key: const ValueKey('forgot_password'),
+                          onPressed:
+                              _busy
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) => ResetPasswordPage(
+                                            initialEmail:
+                                                _emailController.text.trim(),
+                                          ),
+                                    ),
+                                  ),
+                          child: const Text('Forgot password?'),
+                        ),
+                      ),
                     if (_isSignUp) ...[
+                      const SizedBox(height: 12),
                       TextFormField(
                         key: const ValueKey('display_name'),
                         controller: _nameController,

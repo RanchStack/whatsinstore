@@ -50,6 +50,12 @@ class AppText {
       );
 }
 
+OutlineInputBorder _field(Color color, {double width = 1}) =>
+    OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: color, width: width),
+    );
+
 ThemeData buildTheme() {
   const scheme = ColorScheme(
     brightness: Brightness.light,
@@ -167,11 +173,18 @@ ThemeData buildTheme() {
       labelStyle: const TextStyle(color: AppColors.ink),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
-    inputDecorationTheme: const InputDecorationTheme(
-      floatingLabelStyle: TextStyle(color: AppColors.primary),
-      focusedBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: AppColors.primary, width: 2),
-      ),
+    // Outlined, rounded fields that match the buttons (12px corners, 48px+).
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.canvas,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      floatingLabelStyle: const TextStyle(color: AppColors.primary),
+      border: _field(AppColors.line),
+      enabledBorder: _field(AppColors.line),
+      focusedBorder: _field(AppColors.primary, width: 2),
+      errorBorder: _field(AppColors.error),
+      focusedErrorBorder: _field(AppColors.error, width: 2),
+      disabledBorder: _field(AppColors.line.withValues(alpha: 0.6)),
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.primary,
