@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:whats_in_store_app/theme.dart';
 
-/// A product photo, or a placeholder icon when there isn't one (or it fails to load).
+/// A product photo, or a placeholder when there isn't one (or it fails to load).
 class ProductImage extends StatelessWidget {
   final String? url;
   final double size;
@@ -15,10 +16,16 @@ class ProductImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = Icon(
-      Icons.image,
-      size: size,
-      color: Colors.teal.shade900,
+    final radius = BorderRadius.circular(bordered ? 18 : 10);
+    final placeholder = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: AppColors.bone, borderRadius: radius),
+      child: Icon(
+        Icons.shopping_basket_outlined,
+        size: size * 0.45,
+        color: AppColors.teal,
+      ),
     );
     if (url == null) return placeholder;
 
@@ -26,11 +33,8 @@ class ProductImage extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(bordered ? 16 : 8),
-        border:
-            bordered
-                ? Border.all(color: Colors.teal.shade900, width: 4.0)
-                : null,
+        borderRadius: radius,
+        border: bordered ? Border.all(color: AppColors.line, width: 1) : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: Image.network(

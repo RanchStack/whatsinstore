@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/request_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
+import 'package:whats_in_store_app/models/stock_level.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/history_page.dart';
 import 'package:whats_in_store_app/pages/stock_update_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
+import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/dates.dart';
 import 'package:whats_in_store_app/widgets/product_image.dart';
 import 'package:whats_in_store_app/widgets/variant_chips.dart';
@@ -127,6 +129,7 @@ class _ProductPageState extends State<ProductPage> {
     final listing = provider.product;
     final variants = provider.variants;
     final selected = provider.selectedVariant;
+    final textTheme = Theme.of(context).textTheme;
     final showChips =
         variants.length > 1 ||
         (variants.length == 1 && !variants.first.variant.isPlain);
@@ -168,20 +171,10 @@ class _ProductPageState extends State<ProductPage> {
           listing == null
               ? const Center(child: Text('No Product Selected'))
               : SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 80),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          listing.name,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 32.0),
-                        ),
-                      ),
-                    ),
                     Center(
                       child: ProductImage(
                         url: selected?.imageUrl ?? listing.imageUrl,
@@ -189,22 +182,34 @@ class _ProductPageState extends State<ProductPage> {
                         bordered: true,
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    Text(listing.name, style: textTheme.headlineSmall),
+                    if (listing.brand != null)
+                      Text(
+                        listing.brand!,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     const SizedBox(height: 12),
-                    if (provider.requests.isNotEmpty)
+                    _StoreCard(listing),
+                    if (provider.requests.isNotEmpty) ...[
+                      const SizedBox(height: 12),
                       Container(
-                        width: double.infinity,
-                        color: Colors.greenAccent,
-                        padding: const EdgeInsets.all(11.0),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.tealWash,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const Icon(
                               Icons.query_stats,
-                              size: 40.0,
-                              color: Colors.white,
+                              color: AppColors.tealDeep,
                             ),
-                            const SizedBox(width: 16.0),
-                            Flexible(
+                            const SizedBox(width: 12),
+                            Expanded(
                               child: Text(
                                 provider.requests
                                     .map(
@@ -213,67 +218,112 @@ class _ProductPageState extends State<ProductPage> {
                                     )
                                     .join('\n'),
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: ElevatedButton(
-                          onPressed:
-                              variants.isEmpty
-                                  ? null
-                                  : () => _requestStockCheck(
-                                    listing,
-                                    variants,
-                                    selected,
-                                  ),
-                          child: const Text('Request Stock Check'),
-                        ),
+                    ],
+                    const SizedBox(height: 16),
+                    if (_loadError != null) Text(_loadError!),
+                    if (provider.variantsLoading && variants.isEmpty)
+                      const LinearProgressIndicator(),
+                    if (showChips) ...[
+                      Text('Sizes & flavors', style: textTheme.titleMedium),
+                      const SizedBox(height: 6),
+                      VariantChips(
+                        variants: variants,
+                        selectedId: selected?.variantId,
+                        onSelected: (v) => provider.selectVariant(v.variantId),
                       ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (selected != null) _VariantStock(selected),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed:
+                          variants.isEmpty
+                              ? null
+                              : () => _requestStockCheck(
+                                listing,
+                                variants,
+                                selected,
+                              ),
+                      icon: const Icon(Icons.campaign_outlined),
+                      label: const Text('Request Stock Check'),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _Detail('Store', listing.storeName),
-                          _Detail('Address', listing.storeAddress),
-                          _Detail('City', listing.storeCity),
-                          const SizedBox(height: 10),
-                          _Detail('Brand', listing.brand),
-                          _Detail('Description', listing.description),
-                          const SizedBox(height: 16),
-                          if (_loadError != null) Text(_loadError!),
-                          if (provider.variantsLoading && variants.isEmpty)
-                            const LinearProgressIndicator(),
-                          if (showChips) ...[
-                            Text(
-                              'Sizes & flavors',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            VariantChips(
-                              variants: variants,
-                              selectedId: selected?.variantId,
-                              onSelected:
-                                  (v) => provider.selectVariant(v.variantId),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          if (selected != null) _VariantStock(selected),
-                        ],
-                      ),
-                    ),
+                    if (listing.description != null) ...[
+                      const SizedBox(height: 20),
+                      Text('About', style: textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(listing.description!),
+                    ],
                   ],
                 ),
               ),
+    );
+  }
+}
+
+class _StoreCard extends StatelessWidget {
+  final ProductListing listing;
+
+  const _StoreCard(this.listing);
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.storefront_outlined, color: AppColors.tealDeep),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          listing.storeName,
+                          style: textTheme.titleMedium,
+                        ),
+                      ),
+                      if (listing.storeIsClaimed) ...[
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.verified,
+                          size: 16,
+                          color: AppColors.teal,
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (listing.storeAddress != null)
+                    Text(
+                      listing.storeAddress!,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  Text(
+                    listing.storeCity,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -283,71 +333,88 @@ class _VariantStock extends StatelessWidget {
 
   const _VariantStock(this.variant);
 
+  static (Color, Color) _levelColors(StockLevel? level) => switch (level) {
+    StockLevel.lots || StockLevel.some => (AppColors.teal, AppColors.charcoal),
+    StockLevel.few => (const Color(0xFFF2D27A), AppColors.charcoal),
+    StockLevel.none => (AppColors.bone, AppColors.muted),
+    null => (AppColors.bone, AppColors.muted),
+  };
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (variant.variant.isDiscontinued)
-          const Chip(
-            avatar: Icon(Icons.block, size: 18),
-            label: Text('Discontinued'),
-          ),
-        _Detail(
-          'Price',
-          variant.price != null
-              ? '\$ ${variant.price!.toStringAsFixed(2)}'
-              : null,
-        ),
-        _Detail('Stock Level', variant.stockLevel?.label),
-        _Detail('Quantity', variant.quantity?.toString()),
-        if (variant.variant.barcode != null)
-          _Detail('Barcode', variant.variant.barcode),
-        const SizedBox(height: 30),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
+    final textTheme = Theme.of(context).textTheme;
+    final (bg, fg) = _levelColors(variant.stockLevel);
+    final muted = textTheme.bodySmall?.copyWith(color: AppColors.muted);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Last Updated:',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    variant.stockLevel?.label ?? 'Unknown',
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const Spacer(),
+                if (variant.price != null)
+                  Text(
+                    '\$ ${variant.price!.toStringAsFixed(2)}',
+                    style: textTheme.headlineSmall,
+                  ),
+              ],
             ),
-            Text(
-              variant.reportedAt != null
-                  ? timeAgo(variant.reportedAt!)
-                  : 'no stock reports yet',
+            const SizedBox(height: 12),
+            if (variant.quantity != null) Text('Quantity: ${variant.quantity}'),
+            if (variant.variant.barcode != null)
+              Text('Barcode: ${variant.variant.barcode}', style: muted),
+            const SizedBox(height: 8),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  variant.reportedAt != null
+                      ? 'Last Updated: ${timeAgo(variant.reportedAt!)}'
+                      : 'Last Updated: no stock reports yet',
+                  style: muted,
+                ),
+                if (variant.isOfficial)
+                  const Chip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(
+                      Icons.verified,
+                      size: 16,
+                      color: AppColors.tealDeep,
+                    ),
+                    label: Text('From the store'),
+                  ),
+                if (variant.variant.isDiscontinued)
+                  const Chip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(Icons.block, size: 16),
+                    label: Text('Discontinued'),
+                  ),
+              ],
             ),
-            if (variant.isOfficial)
-              const Chip(
-                avatar: Icon(Icons.verified, size: 18),
-                label: Text('From the store'),
-              ),
           ],
         ),
-      ],
-    );
-  }
-}
-
-class _Detail extends StatelessWidget {
-  final String label;
-  final String? value;
-
-  const _Detail(this.label, this.value);
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '$label:  ',
-          style: const TextStyle(fontSize: 20.0, fontWeight: FontWeight.bold),
-        ),
-        Expanded(
-          child: Text(value ?? '', style: const TextStyle(fontSize: 20.0)),
-        ),
-      ],
+      ),
     );
   }
 }

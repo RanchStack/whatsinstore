@@ -39,10 +39,6 @@ class PhotoButton extends StatelessWidget {
         ),
         if (image != null)
           TextButton(
-            style: TextButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              foregroundColor: Theme.of(context).colorScheme.primary,
-            ),
             onPressed: () => onChanged(null),
             child: const Text('Photo added · remove'),
           ),

@@ -44,9 +44,7 @@ class ResultsPage extends StatelessWidget {
       ),
       body:
           isLoading
-              ? const Center(
-                child: CircularProgressIndicator(color: Colors.teal),
-              )
+              ? const Center(child: CircularProgressIndicator())
               : error != null
               ? Center(
                 child: Padding(

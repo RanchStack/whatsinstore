@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/theme.dart';
 
 class SignInPage extends StatefulWidget {
   const SignInPage({super.key});
@@ -82,12 +83,36 @@ class _SignInPageState extends State<SignInPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Center(
+                      child: Container(
+                        width: 84,
+                        height: 84,
+                        decoration: const BoxDecoration(
+                          color: AppColors.charcoal,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.shopping_basket_outlined,
+                          size: 42,
+                          color: AppColors.teal,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Text(
                       "What's In Store",
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
+                    Text(
+                      'See what\'s on the shelf before you go.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 24),
                     Text(
                       _isSignUp ? 'Create an account' : 'Sign in',
                       textAlign: TextAlign.center,
@@ -173,10 +198,6 @@ class _SignInPageState extends State<SignInPage> {
                     ),
                     const SizedBox(height: 8),
                     TextButton(
-                      style: TextButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                      ),
                       onPressed:
                           _busy
                               ? null

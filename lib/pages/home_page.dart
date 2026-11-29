@@ -7,6 +7,7 @@ import 'package:whats_in_store_app/pages/search_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
+import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/widgets/request_tile.dart';
 
 class HomePage extends StatefulWidget {
@@ -61,19 +62,33 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _openSearch() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const SearchPage()),
+    );
+  }
+
+  void _openAddProduct() {
+    Provider.of<ProductProvider>(context, listen: false).clearProduct();
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const CreateProduct()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final userProvider = Provider.of<UserProvider>(context);
     final username = userProvider.username;
     final email = userProvider.email;
+    final textTheme = Theme.of(context).textTheme;
 
     _userRequests =
         Provider.of<RequestProvider>(context, listen: true).userRequests;
 
     if (isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: Colors.teal)),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     if (_loadError != null) {
@@ -97,7 +112,7 @@ class _HomePageState extends State<HomePage> {
                   child: const Text('Try again'),
                 ),
                 const SizedBox(height: 8),
-                ElevatedButton(
+                OutlinedButton(
                   onPressed: () => supabase.auth.signOut(),
                   child: const Text('Sign out'),
                 ),
@@ -109,146 +124,122 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text("What's In Store")),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+      appBar: AppBar(
+        title: const Text("What's In Store"),
+        actions: [
+          IconButton(
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout),
+            onPressed: () => userProvider.signOut(),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: AppColors.charcoal,
+              padding: const EdgeInsets.fromLTRB(20, 4, 8, 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           username ?? 'No Name',
-                          style: const TextStyle(
-                            fontSize: 18.0,
-                            fontWeight: FontWeight.w700,
+                          style: textTheme.headlineSmall?.copyWith(
+                            color: AppColors.bone,
                           ),
                         ),
-                        IconButton(
-                          icon: Icon(Icons.edit, size: 20.0),
-                          onPressed: () {
-                            _showEditUsernameDialog(context);
-                          },
+                        Text(
+                          email ?? 'No Email',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.bone.withValues(alpha: 0.7),
+                          ),
                         ),
                       ],
                     ),
-                    Text(
-                      email ?? 'No Email',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () => userProvider.signOut(),
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Sign out'),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                  IconButton(
+                    tooltip: 'Edit username',
+                    color: AppColors.teal,
+                    icon: const Icon(Icons.edit, size: 20.0),
+                    onPressed: () => _showEditUsernameDialog(context),
+                  ),
+                ],
+              ),
             ),
-          ),
-          SizedBox(height: 35),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => SearchPage()),
-                  );
-                },
-                child: const Text('Browse'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  final provider = Provider.of<ProductProvider>(
-                    context,
-                    listen: false,
-                  );
-                  provider.clearProduct();
-
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => CreateProduct()),
-                  );
-                },
-                child: const Text('Add Product'),
-              ),
-            ],
-          ),
-          SizedBox(height: 35),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey,
-                      blurRadius: 5.0,
-                      offset: Offset(0, 2),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _openSearch,
+                      icon: const Icon(Icons.search),
+                      label: const Text('Browse'),
                     ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Your Stock Check Requests',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _openAddProduct,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Product'),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          Expanded(
-            child:
-                _userRequests.isEmpty
-                    ? Center(
-                      child: Center(
-                        child: const Text('No stock checks requested'),
-                      ),
-                    )
-                    : Padding(
-                      padding: EdgeInsets.all(8.0),
-                      child: ListView.builder(
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Text(
+                'Your Stock Check Requests',
+                style: textTheme.titleMedium,
+              ),
+            ),
+            Expanded(
+              child:
+                  _userRequests.isEmpty
+                      ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.inventory_2_outlined,
+                                size: 48,
+                                color: AppColors.teal,
+                              ),
+                              const SizedBox(height: 12),
+                              const Text('No stock checks requested'),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Ask from any product page and you\'ll see answers here.',
+                                textAlign: TextAlign.center,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                      : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                         itemCount: _userRequests.length,
-                        itemBuilder: (context, index) {
-                          final ListingRequest requestWithProduct =
-                              _userRequests[index];
-
-                          return RequestTile(
-                            item: requestWithProduct,
-                            onRequestDeleted: () async {
-                              await _deleteRequest();
-                            },
-                          );
-                        },
+                        itemBuilder:
+                            (context, index) => RequestTile(
+                              item: _userRequests[index],
+                              onRequestDeleted: _deleteRequest,
+                            ),
                       ),
-                    ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

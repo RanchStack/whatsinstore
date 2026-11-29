@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/dates.dart';
 import 'package:whats_in_store_app/widgets/product_image.dart';
 
@@ -13,61 +14,59 @@ class ProductTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final attributes = <Widget>[
-      if (listing.brand != null) Text(listing.brand!),
-      if (listing.variantCount > 1)
-        Text('${listing.variantCount} sizes/flavors'),
-    ];
+    final textTheme = Theme.of(context).textTheme;
+    final muted = textTheme.bodySmall?.copyWith(color: AppColors.muted);
 
-    return GestureDetector(
-      onTap: () {
-        context.read<ProductProvider>().setProduct(listing);
-        Navigator.pushNamed(context, ProductPage.routeName);
-      },
-      child: Card(
-        elevation: 4.0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          context.read<ProductProvider>().setProduct(listing);
+          Navigator.pushNamed(context, ProductPage.routeName);
+        },
         child: Padding(
-          padding: const EdgeInsets.all(8.0),
+          padding: const EdgeInsets.all(10),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ProductImage(url: listing.imageUrl, size: 85),
-              const SizedBox(width: 8),
+              ProductImage(url: listing.imageUrl, size: 72),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
                   children: [
-                    Text(listing.name, style: const TextStyle(fontSize: 18)),
+                    Text(listing.name, style: textTheme.titleMedium),
+                    if (listing.brand != null)
+                      Text(listing.brand!, style: textTheme.bodyMedium),
                     Text(
                       '${listing.storeName}, ${listing.storeCity}',
-                      style: const TextStyle(color: Colors.black54),
+                      style: muted,
                     ),
-                    ...attributes,
+                    if (listing.variantCount > 1)
+                      Text(
+                        '${listing.variantCount} sizes/flavors',
+                        style: muted,
+                      ),
                   ],
                 ),
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  listing.isRequested
-                      ? Container(
-                        key: const ValueKey('requested-badge'),
-                        padding: const EdgeInsets.all(1),
-                        decoration: BoxDecoration(
-                          color: Colors.greenAccent,
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: const Icon(
-                          Icons.query_stats,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      )
-                      : const SizedBox(height: 25),
-                  const SizedBox(height: 30),
+                  if (listing.isRequested)
+                    const AppBadge(
+                      key: ValueKey('requested-badge'),
+                      icon: Icons.query_stats,
+                    )
+                  else
+                    const SizedBox(height: 24),
+                  const SizedBox(height: 24),
                   Text(
                     'Updated: ${formatDate(listing.lastUpdated)}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.muted,
+                    ),
                   ),
                 ],
               ),

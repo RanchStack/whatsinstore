@@ -10,6 +10,7 @@ import 'package:whats_in_store_app/widgets/options_editor.dart';
 import 'package:whats_in_store_app/widgets/photo_button.dart';
 import 'package:whats_in_store_app/widgets/stock_fields.dart';
 import 'package:whats_in_store_app/widgets/store_picker.dart';
+import 'package:whats_in_store_app/theme.dart';
 
 /// Form for adding a new product at a store.
 class ProductForm extends StatefulWidget {
@@ -88,7 +89,7 @@ class _ProductFormState extends State<ProductForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_error != null) ...[
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(_error!, style: const TextStyle(color: AppColors.error)),
               const SizedBox(height: 16),
             ],
             Center(
@@ -134,7 +135,7 @@ class _ProductFormState extends State<ProductForm> {
             Text('Size, color, flavor', style: heading),
             const Text(
               'Describe the one you found. Other sizes or flavors can be added later.',
-              style: TextStyle(color: Colors.black54),
+              style: TextStyle(color: AppColors.muted),
             ),
             OptionsEditor(controller: _options),
             TextFormField(

@@ -15,6 +15,7 @@ import 'package:whats_in_store_app/widgets/options_editor.dart';
 import 'package:whats_in_store_app/widgets/photo_button.dart';
 import 'package:whats_in_store_app/widgets/stock_fields.dart';
 import 'package:whats_in_store_app/widgets/variant_chips.dart';
+import 'package:whats_in_store_app/theme.dart';
 
 /// Post a stock report for one variant, and optionally fix the product's details.
 class StockUpdatePage extends StatefulWidget {
@@ -277,7 +278,7 @@ class _StockUpdatePageState extends State<StockUpdatePage> {
                       if (_error != null) ...[
                         Text(
                           _error!,
-                          style: const TextStyle(color: Colors.red),
+                          style: const TextStyle(color: AppColors.error),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -323,7 +324,7 @@ class _StockUpdatePageState extends State<StockUpdatePage> {
                               padding: EdgeInsets.only(bottom: 8),
                               child: Text(
                                 'This store manages its own listings, so your changes will be sent to them as a suggestion.',
-                                style: TextStyle(color: Colors.black54),
+                                style: TextStyle(color: AppColors.muted),
                               ),
                             ),
                           TextFormField(
@@ -410,7 +411,7 @@ class _LastReport extends StatelessWidget {
             : 'No stock reports yet';
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Text(text, style: const TextStyle(color: Colors.black54)),
+      child: Text(text, style: const TextStyle(color: AppColors.muted)),
     );
   }
 }

@@ -141,10 +141,6 @@ class OptionsEditor extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    foregroundColor: Theme.of(context).colorScheme.primary,
-                  ),
                   onPressed: controller.addRow,
                   icon: const Icon(Icons.add),
                   label: const Text('Add another option'),
