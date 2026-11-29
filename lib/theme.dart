@@ -44,7 +44,7 @@ class AppText {
         fontFamily: 'Roboto',
         fontSize: size,
         fontWeight: FontWeight.w600,
-        letterSpacing: size * 0.14,
+        letterSpacing: size * 0.08,
         height: 1.3,
         color: color,
       );
