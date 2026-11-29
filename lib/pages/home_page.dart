@@ -125,6 +125,14 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        shape: const Border(),
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+        ),
         title: const Text("What's In Store"),
         actions: [
           IconButton(
@@ -140,61 +148,77 @@ class _HomePageState extends State<HomePage> {
           children: [
             Container(
               color: AppColors.primary,
-              padding: const EdgeInsets.fromLTRB(20, 4, 8, 20),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          username ?? 'No Name',
-                          style: textTheme.headlineSmall?.copyWith(
-                            color: Colors.white,
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              username ?? 'No Name',
+                              style: textTheme.headlineSmall?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                            Text(
+                              email ?? 'No Email',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: Colors.white.withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          email ?? 'No Email',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.8),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                      IconButton(
+                        tooltip: 'Edit username',
+                        color: AppColors.discovery,
+                        icon: const Icon(Icons.edit, size: 20.0),
+                        onPressed: () => _showEditUsernameDialog(context),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: 'Edit username',
-                    color: AppColors.discovery,
-                    icon: const Icon(Icons.edit, size: 20.0),
-                    onPressed: () => _showEditUsernameDialog(context),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.discovery,
+                            foregroundColor: AppColors.ink,
+                            iconColor: AppColors.ink,
+                          ),
+                          onPressed: _openSearch,
+                          icon: const Icon(Icons.search),
+                          label: const Text('Browse'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            iconColor: Colors.white,
+                            side: const BorderSide(
+                              color: Colors.white,
+                              width: 1.5,
+                            ),
+                          ),
+                          onPressed: _openAddProduct,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Product'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _openSearch,
-                      icon: const Icon(Icons.search),
-                      label: const Text('Browse'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _openAddProduct,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Product'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
               child: Text(
                 'Your Stock Check Requests',
                 style: textTheme.titleMedium,

@@ -331,10 +331,10 @@ class _VariantStock extends StatelessWidget {
   const _VariantStock(this.variant);
 
   static (Color, Color) _levelColors(StockLevel? level) => switch (level) {
-    StockLevel.lots ||
-    StockLevel.some => (AppColors.availability, AppColors.ink),
-    StockLevel.few => (AppColors.discovery, AppColors.ink),
-    StockLevel.none => (AppColors.surface, AppColors.muted),
+    StockLevel.lots => (AppColors.availability, AppColors.ink),
+    StockLevel.some => (AppColors.availabilityWash, AppColors.availabilityInk),
+    StockLevel.few => (AppColors.roseWash, AppColors.roseInk),
+    StockLevel.none => (AppColors.rose, Colors.white),
     null => (AppColors.surface, AppColors.muted),
   };
 

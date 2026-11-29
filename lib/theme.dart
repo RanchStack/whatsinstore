@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Brand palette. Yellow and green are light, so text on them is always [ink],
-/// and green text on white uses [availabilityInk] (WCAG AA).
+/// Brand palette. Text on yellow and green is always [ink]; text on solid rose
+/// is white. Green/rose text on white uses the *Ink shades (WCAG AA).
 class AppColors {
   /// Primary: buttons, links, header, brand mark.
   static const primary = Color(0xFF3634BD);
@@ -13,16 +13,24 @@ class AppColors {
 
   /// Availability: in stock, answered.
   static const availability = Color(0xFF55DE80);
+  static const availabilityWash = Color(0xFFD9F8E3);
   static const availabilityInk = Color(0xFF1C7A3E);
+
+  /// Rose: low stock, sold out, errors. White text on solid rose;
+  /// [roseInk] for rose text on white or on [roseWash].
+  static const rose = Color(0xFFF04473);
+  static const roseWash = Color(0xFFFDE3EA);
+  static const roseInk = Color(0xFFA3183F);
 
   /// Canvas: page and card background.
   static const canvas = Color(0xFFFFFFFF);
   static const surface = Color(0xFFF5F5FA);
   static const line = Color(0xFFE4E4EE);
 
-  static const ink = Color(0xFF1B1B2F);
-  static const muted = Color(0xFF5E5E72);
-  static const error = Color(0xFFC0392B);
+  /// Text: dark indigo, and a softer indigo-grey for secondary text.
+  static const ink = Color(0xFF1C1B4D);
+  static const muted = Color(0xFF5B5A8A);
+  static const error = roseInk;
 }
 
 ThemeData buildTheme() {
