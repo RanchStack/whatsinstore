@@ -54,6 +54,20 @@ class SplashScene {
   Size get size =>
       Size(_layout.size.width + 2 * _padX, _layout.size.height + 2 * _padY);
 
+  /// Progress (0–1) of the final glide from the splash's own placement to
+  /// the page's logo: the settle stage. Reduced motion skips the glide.
+  double landing(SplashMode mode, double t) => switch (mode) {
+    SplashMode.full => timeline.progress(SplashStage.settle, t),
+    SplashMode.short => timeline.progress(
+      SplashStage.settle,
+      timeline.start(SplashStage.lift) + t,
+    ),
+    SplashMode.still => 1,
+  };
+
+  /// Where the final stacked logo sits within [size].
+  Rect get logoRect => Offset(_padX, _padY) & _layout.size;
+
   void dispose() {
     _word.dispose();
     _wordNoPeriod.dispose();
@@ -182,9 +196,10 @@ class SplashScene {
           Curves.easeInOutCubic.transform(p(SplashStage.morph)),
         );
       case SplashStage.settle:
+        // The finished logo holds still while the splash glides it into
+        // place on the page (see [landing]).
         centre = _layout.pinCentre;
-        final s = Curves.easeOut.transform(p(SplashStage.settle));
-        radius = _layout.pinRadius * (1 + 0.035 * math.sin(math.pi * s));
+        radius = _layout.pinRadius;
         body = spec.pin;
     }
 

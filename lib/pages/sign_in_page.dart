@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:whats_in_store_app/brand/logo.dart';
+import 'package:whats_in_store_app/brand/splash/brand_splash.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/theme.dart';
@@ -85,8 +86,10 @@ class _SignInPageState extends State<SignInPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // The primary stacked logo, as the splash ends on it.
-                    const SizedBox(height: 150, child: BrandLogo()),
-                    const SizedBox(height: 8),
+                    const SplashTarget(
+                      child: SizedBox(height: 150, child: BrandLogo()),
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       'See what’s on the shelf before you go.'.toUpperCase(),
                       textAlign: TextAlign.center,

@@ -168,21 +168,18 @@ class _SplashGateState extends State<SplashGate> with TickerProviderStateMixin {
                 child:
                     play == null || mode == null
                         ? null
-                        : LayoutBuilder(
-                          builder: (context, box) {
-                            final width = math.min(box.maxWidth * 0.9, 560.0);
-                            return Center(
-                              child: SizedBox(
-                                width: width,
-                                child: FittedBox(
-                                  child: CustomPaint(
-                                    size: _scene.size,
-                                    painter: _SplashPainter(_scene, mode, play),
-                                  ),
+                        : ValueListenableBuilder<Rect?>(
+                          valueListenable: SplashTarget.rect,
+                          builder:
+                              (context, target, _) => CustomPaint(
+                                size: Size.infinite,
+                                painter: _SplashPainter(
+                                  _scene,
+                                  mode,
+                                  play,
+                                  target,
                                 ),
                               ),
-                            );
-                          },
                         ),
               ),
             ),
@@ -198,13 +195,104 @@ class _SplashPainter extends CustomPainter {
   final SplashMode mode;
   final AnimationController play;
 
-  _SplashPainter(this.scene, this.mode, this.play) : super(repaint: play);
+  /// The box the page's own logo sits in, in screen coordinates.
+  final Rect? target;
+
+  _SplashPainter(this.scene, this.mode, this.play, this.target)
+    : super(repaint: play);
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      scene.paintMode(canvas, mode, play.value * scene.duration(mode));
+  void paint(Canvas canvas, Size size) {
+    final t = play.value * scene.duration(mode);
+    final logo = scene.logoRect;
+    final aspect = logo.width / logo.height;
+
+    // The page's logo, fitted into the box it reported (or centred if no
+    // page shows one).
+    final box = target;
+    final Rect page;
+    if (box != null) {
+      final w = math.min(box.width, box.height * aspect);
+      page = Rect.fromCenter(center: box.center, width: w, height: w / aspect);
+    } else {
+      final w = math.min(size.width * 0.75, 440.0);
+      page = Rect.fromCenter(
+        center: size.center(Offset.zero),
+        width: w,
+        height: w / aspect,
+      );
+    }
+
+    // While the story plays, the whole scene (magnifier included) fits on
+    // screen, centred horizontally and in line with the page's logo. At the
+    // end it glides smoothly onto the page's logo, so the fade reveals the
+    // same logo in the same place.
+    final fit = math.min(
+      size.width * 0.94 / scene.size.width,
+      page.width / logo.width,
+    );
+    final story = Rect.fromCenter(
+      center: Offset(size.width / 2, page.center.dy),
+      width: logo.width * fit,
+      height: logo.height * fit,
+    );
+    final glide = Curves.easeInOutCubic.transform(scene.landing(mode, t));
+    final land = Rect.lerp(story, page, glide)!;
+
+    final scale = land.width / logo.width;
+    canvas.translate(
+      land.left - logo.left * scale,
+      land.top - logo.top * scale,
+    );
+    canvas.scale(scale);
+    scene.paintMode(canvas, mode, t);
+  }
 
   @override
   bool shouldRepaint(_SplashPainter old) =>
-      old.scene != scene || old.mode != mode || old.play != play;
+      old.scene != scene ||
+      old.mode != mode ||
+      old.play != play ||
+      old.target != target;
+}
+
+/// Marks where a page shows the stacked logo, so the splash can end exactly
+/// on top of it. Wrap the page's [BrandLogo] (stacked) in this.
+class SplashTarget extends StatefulWidget {
+  /// The current target box in screen coordinates, or null if none is shown.
+  static final rect = ValueNotifier<Rect?>(null);
+
+  final Widget child;
+  const SplashTarget({super.key, required this.child});
+
+  @override
+  State<SplashTarget> createState() => _SplashTargetState();
+}
+
+class _SplashTargetState extends State<SplashTarget> {
+  Rect? _reported;
+
+  void _report(Duration _) {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is RenderBox && box.hasSize && box.attached) {
+      final r = box.localToGlobal(Offset.zero) & box.size;
+      if (r != _reported) {
+        _reported = r;
+        SplashTarget.rect.value = r;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (SplashTarget.rect.value == _reported) SplashTarget.rect.value = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback(_report);
+    return widget.child;
+  }
 }

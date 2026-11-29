@@ -56,9 +56,9 @@ void main() {
   testWidgets('later launches play the short version', (tester) async {
     await tester.pumpWidget(_app(_Memory(seen: true)));
     await tester.pump();
-    await _advance(tester, const Duration(milliseconds: 1500));
-    expect(_splashShowing(tester), isTrue, reason: 'short version is ~1.75s');
-    await _advance(tester, const Duration(milliseconds: 700));
+    await _advance(tester, const Duration(milliseconds: 1600));
+    expect(_splashShowing(tester), isTrue, reason: 'short version is ~1.9s');
+    await _advance(tester, const Duration(milliseconds: 900));
     expect(_splashShowing(tester), isFalse);
   });
 

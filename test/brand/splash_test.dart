@@ -8,8 +8,8 @@ import 'package:whats_in_store_app/brand/splash/splash_timeline.dart';
 void main() {
   const timeline = SplashTimeline();
 
-  test('stages run back to back for about 6 seconds', () {
-    expect(timeline.total, closeTo(6.0, 1e-9));
+  test('stages run back to back for about 6.15 seconds', () {
+    expect(timeline.total, closeTo(6.15, 1e-9));
     for (final s in SplashStage.values.skip(1)) {
       expect(timeline.start(s), timeline.end(SplashStage.values[s.index - 1]));
     }

@@ -8,7 +8,7 @@ enum SplashStage {
   emerge('Bag emerges'),
   lift('Magnifier lifts'),
   morph('Becomes the pin'),
-  settle('Settles');
+  settle('Glides into place');
 
   final String label;
   const SplashStage(this.label);
@@ -23,7 +23,7 @@ class SplashTimeline {
 
   const SplashTimeline([this.durations = _defaults]);
 
-  static const _defaults = [0.25, 1.45, 0.35, 0.6, 0.5, 1.1, 0.7, 0.6, 0.45];
+  static const _defaults = [0.25, 1.45, 0.35, 0.6, 0.5, 1.1, 0.7, 0.6, 0.6];
 
   double get total => durations.fold(0, (a, b) => a + b);
 
@@ -55,7 +55,7 @@ class SplashTimeline {
 
 /// Which version of the splash to play.
 enum SplashMode {
-  /// The whole story (about 6s). Meant for the first launch.
+  /// The whole story (about 6.2s). Meant for the first launch.
   full,
 
   /// Starts with the bag already found and plays lift → pin (about 1.9s).

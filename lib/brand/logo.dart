@@ -265,7 +265,10 @@ class StackedLayout {
       (width - word.size.width) / 2,
       iconHeight + spec.stackedGap * fontSize,
     );
-    size = Size(width, wordOffset.dy + word.size.height);
+    // The wordmark has no descenders, so the logo ends just below the
+    // baseline (leaving room for round letters' overshoot), not at the
+    // bottom of the text box. Anything placed under it sits right under it.
+    size = Size(width, wordOffset.dy + word.baseline + 0.03 * fontSize);
   }
 
   /// Paints the logo. [word] must have been laid out in [surface]'s colours.
