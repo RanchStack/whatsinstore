@@ -85,7 +85,7 @@ class _SignInPageState extends State<SignInPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // The primary stacked logo, as the splash ends on it.
-                    const SizedBox(height: 140, child: BrandLogo()),
+                    const SizedBox(height: 150, child: BrandLogo()),
                     const SizedBox(height: 8),
                     Text(
                       'See what’s on the shelf before you go.'.toUpperCase(),

@@ -42,7 +42,7 @@ class LogoSpec {
     this.handleLength = 2.003,
     this.bag = const ShoppingBag(),
     this.wordmark = const WordmarkStyle(),
-    this.stackedIconSize = 1.651,
+    this.stackedIconSize = 1.3,
     this.stackedGap = 0.202,
     this.horizontalIconSize = 0.997,
     this.horizontalGap = 0.201,
