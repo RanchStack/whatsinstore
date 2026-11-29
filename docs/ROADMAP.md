@@ -48,16 +48,16 @@ can only post for their store, etc.).
 
 ## Stage 0 — Redo the basics
 
-- [ ] Install Flutter; get the existing tests running
-- [ ] Fix current bugs:
-  - [ ] Home page re-fetches profile every build (infinite Firestore reads, duplicate profiles)
-  - [ ] Product create/update not awaited (errors swallowed; new product has no id → crash)
-  - [ ] "Last Updated" / "Active Request" sorts never match; bad isRequested comparator
-  - [ ] Crashes: decimal quantity, double spaces in names, missing price/isRequested fields
-  - [ ] `decativateRequest` writes `active` instead of `isActive`
-  - [ ] Home buttons push new HomePage instead of returning
-  - [ ] Camera crashes on devices with no camera; missing iOS camera usage string
-  - [ ] Unneeded storage permissions; test packages in main dependencies; unused `app_state.dart`
+- [x] Install Flutter; get the existing tests running
+- [x] Fix current bugs:
+  - [x] Home page re-fetches profile every build (infinite Firestore reads, duplicate profiles)
+  - [x] Product create/update not awaited (errors swallowed; new product has no id → crash)
+  - [x] "Last Updated" / "Active Request" sorts never match; bad isRequested comparator
+  - [x] Crashes: decimal quantity, double spaces in names, missing price/isRequested fields
+  - [x] `decativateRequest` writes `active` instead of `isActive`
+  - [x] Home buttons push new HomePage instead of returning
+  - [x] Camera crashes on devices with no camera; missing iOS camera usage string
+  - [x] Unneeded storage permissions; test packages in main dependencies; unused `app_state.dart`
 - [x] Move backend Firebase → **Supabase** (Auth, Postgres + RLS, Storage)
 - [x] New schema per the data model above (stores with location, products w/ optional barcode,
       profiles + store_members)
