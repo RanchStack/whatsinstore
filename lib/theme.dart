@@ -217,12 +217,19 @@ ThemeData buildTheme() {
   );
 }
 
-/// Small yellow pill with an icon, used for "requested" / "answered" badges.
+/// Small pill with an icon (yellow unless given), used for "requested" /
+/// "answered" badges.
 class AppBadge extends StatelessWidget {
   final IconData icon;
   final String? label;
+  final Color color;
 
-  const AppBadge({required this.icon, this.label, super.key});
+  const AppBadge({
+    required this.icon,
+    this.label,
+    this.color = AppColors.discovery,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +239,7 @@ class AppBadge extends StatelessWidget {
         vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: AppColors.discovery,
+        color: color,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(

@@ -199,7 +199,8 @@ class _ProductPageState extends State<ProductPage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.discoveryWash,
+                          // Green: this is the user's own request.
+                          color: AppColors.availabilityWash,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(

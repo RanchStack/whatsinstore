@@ -8,34 +8,40 @@ import 'package:whats_in_store_app/widgets/product_tile.dart';
 import 'fixtures.dart';
 
 void main() {
-  for (final (name, build) in <(String, Widget Function(ProductListing))>[
-    ('list card', (l) => ProductTile(listing: l)),
-    ('grid card', (l) => ProductGridTile(listing: l)),
+  for (final (name, build) in <(String, Widget Function(ProductListing, bool))>[
+    ('list card', (l, mine) => ProductTile(listing: l, requestedByMe: mine)),
+    (
+      'grid card',
+      (l, mine) => ProductGridTile(listing: l, requestedByMe: mine),
+    ),
   ]) {
     group(name, () {
-      Future<void> show(WidgetTester tester, ProductListing listing) =>
-          tester.pumpWidget(
-            MaterialApp(
-              theme: buildTheme(),
-              home: Scaffold(
-                body: Center(
-                  child: SizedBox(
-                    width: name == 'grid card' ? 177 : 366,
-                    child: Builder(
-                      builder:
-                          (context) => SizedBox(
-                            height:
-                                name == 'grid card'
-                                    ? ProductGridTile.heightFor(context, 177)
-                                    : null,
-                            child: build(listing),
-                          ),
-                    ),
-                  ),
+      Future<void> show(
+        WidgetTester tester,
+        ProductListing listing, {
+        bool mine = false,
+      }) => tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: name == 'grid card' ? 177 : 366,
+                child: Builder(
+                  builder:
+                      (context) => SizedBox(
+                        height:
+                            name == 'grid card'
+                                ? ProductGridTile.heightFor(context, 177)
+                                : null,
+                        child: build(listing, mine),
+                      ),
                 ),
               ),
             ),
-          );
+          ),
+        ),
+      );
 
       testWidgets('shows the product, store, price and how fresh it is', (
         tester,
@@ -73,11 +79,21 @@ void main() {
         expect(find.text('No reports yet'), findsOneWidget);
       });
 
-      testWidgets('says how many people are asking', (tester) async {
+      testWidgets('marks requests: green for yours, yellow for others', (
+        tester,
+      ) async {
+        Color badge() => tester.widget<AppBadge>(find.byType(AppBadge)).color;
+
         await show(tester, honeyListing(openRequests: 2));
-        expect(find.text('2 asking'), findsOneWidget);
+        expect(badge(), AppColors.discovery);
+        expect(find.byTooltip('Stock check requested'), findsOneWidget);
+
+        await show(tester, honeyListing(openRequests: 2), mine: true);
+        expect(badge(), AppColors.availability);
+        expect(find.byTooltip('You asked for a stock check'), findsOneWidget);
+
         await show(tester, honeyListing(openRequests: 0));
-        expect(find.textContaining('asking'), findsNothing);
+        expect(find.byType(AppBadge), findsNothing);
       });
 
       testWidgets('ticks claimed stores', (tester) async {

@@ -37,55 +37,39 @@ class StockPill extends StatelessWidget {
       ),
       null => ('Stock unknown', stockColors(null)),
     };
-    return CardPill(label, background: colors.$1, color: colors.$2);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: colors.$1,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          color: colors.$2,
+          fontSize: 12,
+          height: 1.35,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
   }
 }
 
-/// "2 asking": people waiting for someone to check the shelf.
-class AskingPill extends StatelessWidget {
-  final int count;
+/// Someone is waiting for a stock check here: a magnifying glass, green when
+/// it's the signed-in user's own request and yellow when it's someone else's.
+class RequestedBadge extends StatelessWidget {
+  final bool mine;
 
-  /// Solid yellow, to stand out over a photo.
-  final bool solid;
-
-  const AskingPill(this.count, {this.solid = false, super.key});
+  const RequestedBadge({required this.mine, super.key});
 
   @override
-  Widget build(BuildContext context) => CardPill(
-    '$count asking',
-    background: solid ? AppColors.discovery : AppColors.discoveryWash,
-    color: AppColors.ink,
-  );
-}
-
-class CardPill extends StatelessWidget {
-  final String label;
-  final Color background;
-  final Color color;
-
-  const CardPill(
-    this.label, {
-    required this.background,
-    required this.color,
-    super.key,
-  });
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      label,
-      maxLines: 1,
-      style: TextStyle(
-        color: color,
-        fontSize: 12,
-        height: 1.35,
-        fontWeight: FontWeight.w800,
-      ),
+  Widget build(BuildContext context) => Tooltip(
+    message: mine ? 'You asked for a stock check' : 'Stock check requested',
+    child: AppBadge(
+      icon: Icons.query_stats,
+      color: mine ? AppColors.availability : AppColors.discovery,
     ),
   );
 }

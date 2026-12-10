@@ -21,7 +21,14 @@ TextStyle _bold(double size) => TextStyle(
 class ProductTile extends StatelessWidget {
   final ProductListing listing;
 
-  const ProductTile({required this.listing, super.key});
+  /// Whether the signed-in user is waiting for a stock check here.
+  final bool requestedByMe;
+
+  const ProductTile({
+    required this.listing,
+    this.requestedByMe = false,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +53,16 @@ class ProductTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 3,
                 children: [
-                  _OneLine(listing.name, style: _bold(16)),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(child: _OneLine(listing.name, style: _bold(16))),
+                      if (requestedByMe || listing.isRequested)
+                        RequestedBadge(mine: requestedByMe),
+                    ],
+                  ),
                   if (detail.isNotEmpty) _OneLine(detail, style: _muted),
-                  // The price sits at the right, or drops below the pills when
+                  // The price sits at the right, or drops below the stock when
                   // there isn't room.
                   SizedBox(
                     width: double.infinity,
@@ -58,15 +72,7 @@ class ProductTile extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            StockPill(listing),
-                            if (listing.isRequested)
-                              AskingPill(listing.openRequests),
-                          ],
-                        ),
+                        StockPill(listing),
                         if (listing.priceLabel case final price?)
                           Text(price, style: _bold(15)),
                       ],
@@ -99,7 +105,14 @@ class ProductTile extends StatelessWidget {
 class ProductGridTile extends StatelessWidget {
   final ProductListing listing;
 
-  const ProductGridTile({required this.listing, super.key});
+  /// Whether the signed-in user is waiting for a stock check here.
+  final bool requestedByMe;
+
+  const ProductGridTile({
+    required this.listing,
+    this.requestedByMe = false,
+    super.key,
+  });
 
   /// The card's height at [width], allowing for the reader's text size.
   static double heightFor(BuildContext context, double width) =>
@@ -124,11 +137,11 @@ class ProductGridTile extends StatelessWidget {
                         child: ProductImage.fill(url: listing.imageUrl),
                       ),
                       Positioned(left: 8, bottom: 8, child: StockPill(listing)),
-                      if (listing.isRequested)
+                      if (requestedByMe || listing.isRequested)
                         Positioned(
                           right: 8,
                           top: 8,
-                          child: AskingPill(listing.openRequests, solid: true),
+                          child: RequestedBadge(mine: requestedByMe),
                         ),
                     ],
                   ),

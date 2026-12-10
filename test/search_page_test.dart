@@ -4,13 +4,23 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
+import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/search_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/results_layout.dart';
 import 'package:whats_in_store_app/widgets/product_tile.dart';
 
 import 'fixtures.dart';
+
+class _FakeRequests extends RequestProvider {
+  final List<ListingRequest> mine;
+  _FakeRequests(this.mine);
+
+  @override
+  List<ListingRequest> get userRequests => mine;
+}
 
 /// Records searches and answers with [found].
 class _FakeProvider extends ProductProvider {
@@ -40,13 +50,21 @@ void main() {
     ]);
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    List<ListingRequest> mine = const [],
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ChangeNotifierProvider<ProductProvider>.value(
-        value: provider,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<ProductProvider>.value(value: provider),
+          ChangeNotifierProvider<RequestProvider>(
+            create: (_) => _FakeRequests(mine),
+          ),
+        ],
         child: MaterialApp(theme: buildTheme(), home: const SearchPage()),
       ),
     );
@@ -83,18 +101,18 @@ void main() {
     await open(tester);
     await tester.tap(find.text('In stock'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('People asking'));
-    await tester.tap(find.text('People asking'));
+    await tester.ensureVisible(find.text('Requested'));
+    await tester.tap(find.text('Requested'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Newest first'));
     await tester.tap(find.text('Newest first'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Most asked'));
+    await tester.tap(find.text('Most requested'));
     await tester.pumpAndSettle();
     final last = provider.searches.last;
     expect(
-      (last.inStockOnly, last.askingOnly, last.sort),
-      (true, true, SearchSort.mostAsked),
+      (last.inStockOnly, last.requestedOnly, last.sort),
+      (true, true, SearchSort.mostRequested),
     );
   });
 
@@ -111,6 +129,32 @@ void main() {
     expect(nextLaunch.value, ResultsLayout.grid);
   });
 
+  testWidgets('knows which requests are yours', (tester) async {
+    provider.found = [honeyListing()];
+    await open(tester);
+    expect(find.byTooltip('Stock check requested'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(
+      tester,
+      mine: [ListingRequest(listing: honeyListing(), request: honeyRequest())],
+    );
+    expect(find.byTooltip('You asked for a stock check'), findsOneWidget);
+
+    // An answered request isn't waiting any more.
+    await tester.pumpWidget(const SizedBox());
+    await open(
+      tester,
+      mine: [
+        ListingRequest(
+          listing: honeyListing(),
+          request: honeyRequest(status: RequestStatus.answered),
+        ),
+      ],
+    );
+    expect(find.byTooltip('Stock check requested'), findsOneWidget);
+  });
+
   testWidgets('offers a way out when nothing matches', (tester) async {
     await open(tester);
     provider.found = [];
@@ -125,8 +169,11 @@ void main() {
   testWidgets('a failed load says so and can be retried', (tester) async {
     // No Supabase in tests, so the real provider fails.
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => ProductProvider(),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ProductProvider()),
+          ChangeNotifierProvider(create: (_) => RequestProvider()),
+        ],
         child: const MaterialApp(home: SearchPage()),
       ),
     );

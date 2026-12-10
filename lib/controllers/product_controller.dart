@@ -11,7 +11,7 @@ import 'package:whats_in_store_app/utils/text.dart';
 enum SearchSort {
   lastUpdated('Newest first'),
   name('Name A–Z'),
-  mostAsked('Most asked');
+  mostRequested('Most requested');
 
   final String label;
   const SearchSort(this.label);
@@ -24,31 +24,31 @@ class ProductQuery {
   final bool inStockOnly;
 
   /// Only products someone is waiting for a stock check on.
-  final bool askingOnly;
+  final bool requestedOnly;
   final SearchSort sort;
 
   const ProductQuery({
     this.term = '',
     this.inStockOnly = false,
-    this.askingOnly = false,
+    this.requestedOnly = false,
     this.sort = SearchSort.lastUpdated,
   });
 
   ProductQuery copyWith({
     String? term,
     bool? inStockOnly,
-    bool? askingOnly,
+    bool? requestedOnly,
     SearchSort? sort,
   }) => ProductQuery(
     term: term ?? this.term,
     inStockOnly: inStockOnly ?? this.inStockOnly,
-    askingOnly: askingOnly ?? this.askingOnly,
+    requestedOnly: requestedOnly ?? this.requestedOnly,
     sort: sort ?? this.sort,
   );
 
   /// Whether anything narrows the results (the order doesn't).
   bool get isNarrowed =>
-      cleanText(term).isNotEmpty || inStockOnly || askingOnly;
+      cleanText(term).isNotEmpty || inStockOnly || requestedOnly;
 }
 
 /// A save the database refused because it would duplicate something.
@@ -351,12 +351,12 @@ class ProductController {
       );
     }
     if (search.inStockOnly) query = query.gt('in_stock_count', 0);
-    if (search.askingOnly) query = query.gt('open_requests', 0);
+    if (search.requestedOnly) query = query.gt('open_requests', 0);
 
     final rows = await switch (search.sort) {
       SearchSort.name => query.order('name', ascending: true),
       SearchSort.lastUpdated => query.order('last_updated', ascending: false),
-      SearchSort.mostAsked => query
+      SearchSort.mostRequested => query
           .order('open_requests', ascending: false)
           .order('last_updated', ascending: false),
     }.limit(100);

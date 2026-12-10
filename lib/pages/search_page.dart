@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/results_layout.dart';
 import 'package:whats_in_store_app/widgets/product_tile.dart';
@@ -37,7 +39,10 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+      _loadMyRequests();
+    });
   }
 
   @override
@@ -51,6 +56,18 @@ class _SearchPageState extends State<SearchPage> {
     _typing?.cancel();
     await context.read<ProductProvider>().fetchProducts(_query);
     if (mounted && !_fresh) setState(() => _fresh = true);
+  }
+
+  /// So products this person asked about are marked as theirs, even if a
+  /// request was answered since the home page loaded.
+  Future<void> _loadMyRequests() async {
+    final requests = context.read<RequestProvider>();
+    try {
+      final userId = supabase.auth.currentUser?.id;
+      if (userId != null) await requests.refresh(userId);
+    } catch (_) {
+      // Not critical: they'd show as someone else's until the next visit.
+    }
   }
 
   void _search(ProductQuery query) {
@@ -168,9 +185,10 @@ class _SearchPageState extends State<SearchPage> {
           onSelected: (on) => _search(_query.copyWith(inStockOnly: on)),
         ),
         FilterChip(
-          label: const Text('People asking'),
-          selected: _query.askingOnly,
-          onSelected: (on) => _search(_query.copyWith(askingOnly: on)),
+          avatar: const Icon(Icons.query_stats, color: AppColors.ink),
+          label: const Text('Requested'),
+          selected: _query.requestedOnly,
+          onSelected: (on) => _search(_query.copyWith(requestedOnly: on)),
         ),
       ],
     ),
@@ -238,6 +256,10 @@ class _Results extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = results.length;
+    final mine = {
+      for (final r in context.watch<RequestProvider>().userRequests)
+        if (r.request.isOpen) r.listing.key,
+    };
     return ValueListenableBuilder(
       valueListenable: resultsLayout,
       builder:
@@ -282,8 +304,8 @@ class _Results extends StatelessWidget {
               ),
               Expanded(
                 child: switch (layout) {
-                  ResultsLayout.list => _list(),
-                  ResultsLayout.grid => _grid(),
+                  ResultsLayout.list => _list(mine),
+                  ResultsLayout.grid => _grid(mine),
                 },
               ),
             ],
@@ -291,15 +313,19 @@ class _Results extends StatelessWidget {
     );
   }
 
-  Widget _list() => ListView.separated(
+  Widget _list(Set<String> mine) => ListView.separated(
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
     padding: _padding,
     itemCount: results.length,
     separatorBuilder: (_, _) => const SizedBox(height: 10),
-    itemBuilder: (_, i) => ProductTile(listing: results[i]),
+    itemBuilder:
+        (_, i) => ProductTile(
+          listing: results[i],
+          requestedByMe: mine.contains(results[i].key),
+        ),
   );
 
-  Widget _grid() => LayoutBuilder(
+  Widget _grid(Set<String> mine) => LayoutBuilder(
     builder: (context, box) {
       // Two columns on a phone, more on wider screens.
       final inner = box.maxWidth - 2 * _gap;
@@ -315,7 +341,11 @@ class _Results extends StatelessWidget {
           mainAxisSpacing: _gap,
           mainAxisExtent: ProductGridTile.heightFor(context, width),
         ),
-        itemBuilder: (_, i) => ProductGridTile(listing: results[i]),
+        itemBuilder:
+            (_, i) => ProductGridTile(
+              listing: results[i],
+              requestedByMe: mine.contains(results[i].key),
+            ),
       );
     },
   );
