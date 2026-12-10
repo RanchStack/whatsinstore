@@ -18,19 +18,14 @@ class RequestProvider extends ChangeNotifier {
   /// Throws [AlreadyRequestedException] if the same request is already open.
   Future<UpdateRequest> addRequest(
     ProductListing listing, {
-    String? variantId,
-    String? variantLabel,
+    VariantListing? variant,
   }) async {
     final request = await _requestController.createRequest(
       listing,
-      variantId: variantId,
+      variantId: variant?.variantId,
     );
     _userRequests = [
-      ListingRequest(
-        listing: listing,
-        request: request,
-        variantLabel: variantLabel,
-      ),
+      ListingRequest(listing: listing, request: request, variant: variant),
       ..._userRequests,
     ];
     notifyListeners();

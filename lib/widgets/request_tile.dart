@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
-import 'package:whats_in_store_app/pages/product_page.dart';
-import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/dates.dart';
+import 'package:whats_in_store_app/utils/options.dart';
+import 'package:whats_in_store_app/widgets/card_parts.dart';
 import 'package:whats_in_store_app/widgets/product_image.dart';
+import 'package:whats_in_store_app/widgets/stock_pill.dart';
 
+/// One of the user's stock check requests: a product card with the latest
+/// stock for exactly what they asked about, and when they asked.
 class RequestTile extends StatelessWidget {
   final ListingRequest item;
   final VoidCallback? onRequestDeleted;
@@ -18,76 +22,112 @@ class RequestTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final request = item.request;
     final listing = item.listing;
-    final textTheme = Theme.of(context).textTheme;
-    final muted = textTheme.bodySmall?.copyWith(color: AppColors.muted);
+    final variant = item.variant;
+    final any = request.isAnyVariant;
+    final what =
+        (variant == null ? null : _optionName(variant)) ??
+        (any && listing.variantCount > 1 ? 'Any option' : listing.brand ?? '');
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          Provider.of<ProductProvider>(
+    return TappableCard(
+      onTap:
+          () => openProduct(
             context,
-            listen: false,
-          ).setProduct(listing, requests: request.isOpen ? [request] : []);
-          Navigator.pushNamed(context, ProductPage.routeName);
-        },
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ProductImage(url: listing.imageUrl, size: 64),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(listing.name, style: textTheme.titleMedium),
-                    Text(listing.storeName, style: muted),
-                    if (item.variantLabel != null)
-                      Text(item.variantLabel!, style: textTheme.bodyMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      request.isAnswered && request.answeredAt != null
-                          ? 'Answered ${timeAgo(request.answeredAt!)}'
-                          : 'Date Requested: ${formatDate(request.createdAt)}',
-                      style:
-                          request.isAnswered
-                              ? textTheme.bodySmall?.copyWith(
-                                color: AppColors.availabilityInk,
-                                fontWeight: FontWeight.w600,
-                              )
-                              : muted,
-                    ),
-                  ],
+            listing,
+            requests: request.isOpen ? [request] : const [],
+          ),
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(11),
+            child: Row(
+              children: [
+                ProductImage(
+                  url: variant?.imageUrl ?? listing.imageUrl,
+                  size: 84,
                 ),
-              ),
-              if (request.isOpen)
-                IconButton(
-                  tooltip: 'Cancel request',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close, color: AppColors.muted),
-                  onPressed: () async {
-                    final deleted = await Provider.of<RequestProvider>(
-                      context,
-                      listen: false,
-                    ).removeRequest(item);
-                    if (deleted) onRequestDeleted?.call();
-                  },
-                ),
-              if (request.isAnswered)
-                const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: AppBadge(
-                    key: ValueKey('answered-badge'),
-                    icon: Icons.notifications,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3,
+                    children: [
+                      Padding(
+                        // Clear of the cancel button.
+                        padding: EdgeInsets.only(
+                          right: request.isOpen ? 30 : 0,
+                        ),
+                        child: OneLine(listing.name, style: cardBold(16)),
+                      ),
+                      StoreLine(
+                        listing,
+                        reportedAt:
+                            any ? listing.reportedAt : variant?.reportedAt,
+                      ),
+                      // Skipped if we don't know about that exact option.
+                      if (any)
+                        StockAndPrice(
+                          stock: StockPill.listing(listing),
+                          price: listing.priceLabel,
+                        )
+                      else if (variant != null)
+                        StockAndPrice(
+                          stock: StockPill.variant(variant),
+                          price:
+                              variant.price == null
+                                  ? null
+                                  : formatPrice(variant.price!),
+                        ),
+                      SplitLine(
+                        left: OneLine(what, style: cardMuted),
+                        right: _when(request),
+                      ),
+                    ],
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
+          if (request.isOpen)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: IconButton(
+                tooltip: 'Cancel request',
+                iconSize: 20,
+                icon: const Icon(Icons.close, color: AppColors.muted),
+                onPressed: () async {
+                  final deleted = await context
+                      .read<RequestProvider>()
+                      .removeRequest(item);
+                  if (deleted) onRequestDeleted?.call();
+                },
+              ),
+            ),
+        ],
       ),
     );
+  }
+
+  /// "1 kg · Creamy", with the kind spelled out when a lone value is too short
+  /// to make sense by itself: "Size L".
+  String _optionName(VariantListing variant) {
+    final options = variant.variant.options;
+    if (options.length == 1 && options.values.first.length <= 3) {
+      return '${optionKeyLabel(options.keys.first)} ${options.values.first}';
+    }
+    return variant.label;
+  }
+
+  Widget _when(UpdateRequest request) {
+    final answeredAt = request.answeredAt;
+    return request.isAnswered && answeredAt != null
+        ? Text(
+          'Answered ${timeAgo(answeredAt)}',
+          style: cardMuted.copyWith(
+            color: AppColors.availabilityInk,
+            fontWeight: FontWeight.w700,
+          ),
+        )
+        : Text('Asked ${timeAgo(request.createdAt)}', style: cardMuted);
   }
 }

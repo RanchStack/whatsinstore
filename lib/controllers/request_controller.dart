@@ -3,7 +3,6 @@ import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
-import 'package:whats_in_store_app/models/variant.dart';
 
 class AlreadyRequestedException implements Exception {
   const AlreadyRequestedException();
@@ -88,11 +87,12 @@ class RequestController {
         variantIds.isEmpty
             ? const <Map<String, dynamic>>[]
             : await supabase
-                .from('product_variants')
+                .from('listings')
                 .select()
-                .inFilter('id', variantIds);
+                .inFilter('variant_id', variantIds);
     final variants = {
-      for (final v in variantRows.map(Variant.fromMap)) v.id: v,
+      for (final v in variantRows.map(VariantListing.fromMap))
+        (v.variantId, v.storeId): v,
     };
 
     return [
@@ -101,10 +101,7 @@ class RequestController {
           ListingRequest(
             listing: listings[request.listingKey]!,
             request: request,
-            variantLabel:
-                request.variantId == null
-                    ? null
-                    : variants[request.variantId]?.label,
+            variant: variants[(request.variantId, request.storeId)],
           ),
     ];
   }

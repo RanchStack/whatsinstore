@@ -53,6 +53,44 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _refreshRequests() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final userId = context.read<UserProvider>().userId;
+    try {
+      if (userId != null) {
+        await context.read<RequestProvider>().refresh(userId);
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't refresh your requests.")),
+      );
+    }
+  }
+
+  /// A labelled group of requests, or nothing if there are none.
+  List<Widget> _requestGroup(
+    String label,
+    bool Function(UpdateRequest) belongs,
+  ) {
+    final items = [
+      for (final r in _userRequests)
+        if (belongs(r.request)) r,
+    ];
+    if (items.isEmpty) return const [];
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+        child: Text(label.toUpperCase(), style: AppText.caps()),
+      ),
+      for (final item in items)
+        Padding(
+          key: ValueKey(item.request.id),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: RequestTile(item: item, onRequestDeleted: _deleteRequest),
+        ),
+    ];
+  }
+
   Future<void> _deleteRequest() async {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -130,11 +168,6 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         shape: const Border(),
-        titleTextStyle: const TextStyle(
-          color: Colors.white,
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-        ),
         title: const SizedBox(
           height: 30,
           child: BrandLogo(
@@ -228,7 +261,7 @@ class _HomePageState extends State<HomePage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
               child: Text(
-                'Your Stock Check Requests',
+                'Your stock check requests',
                 style: textTheme.titleMedium,
               ),
             ),
@@ -260,14 +293,19 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       )
-                      : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                        itemCount: _userRequests.length,
-                        itemBuilder:
-                            (context, index) => RequestTile(
-                              item: _userRequests[index],
-                              onRequestDeleted: _deleteRequest,
+                      : RefreshIndicator(
+                        onRefresh: _refreshRequests,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                          children: [
+                            ..._requestGroup('Answered', (r) => r.isAnswered),
+                            ..._requestGroup(
+                              'Waiting for a check',
+                              (r) => r.isOpen,
                             ),
+                          ],
+                        ),
                       ),
             ),
           ],

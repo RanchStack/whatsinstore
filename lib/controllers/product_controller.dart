@@ -8,9 +8,48 @@ import 'package:whats_in_store_app/models/product_edit.dart';
 import 'package:whats_in_store_app/models/variant.dart';
 import 'package:whats_in_store_app/utils/text.dart';
 
-enum SearchFilter { name, store, city }
+enum SearchSort {
+  lastUpdated('Newest first'),
+  name('Name A–Z'),
+  mostRequested('Most requested');
 
-enum SearchSort { name, lastUpdated, isRequested }
+  final String label;
+  const SearchSort(this.label);
+}
+
+/// What the browse page is showing: search text, filters and order.
+class ProductQuery {
+  /// Matches the product, brand, store or city. Blank shows everything.
+  final String term;
+  final bool inStockOnly;
+
+  /// Only products someone is waiting for a stock check on.
+  final bool requestedOnly;
+  final SearchSort sort;
+
+  const ProductQuery({
+    this.term = '',
+    this.inStockOnly = false,
+    this.requestedOnly = false,
+    this.sort = SearchSort.lastUpdated,
+  });
+
+  ProductQuery copyWith({
+    String? term,
+    bool? inStockOnly,
+    bool? requestedOnly,
+    SearchSort? sort,
+  }) => ProductQuery(
+    term: term ?? this.term,
+    inStockOnly: inStockOnly ?? this.inStockOnly,
+    requestedOnly: requestedOnly ?? this.requestedOnly,
+    sort: sort ?? this.sort,
+  );
+
+  /// Whether anything narrows the results (the order doesn't).
+  bool get isNarrowed =>
+      cleanText(term).isNotEmpty || inStockOnly || requestedOnly;
+}
 
 /// A save the database refused because it would duplicate something.
 class DuplicateException implements Exception {
@@ -298,27 +337,26 @@ class ProductController {
     return sortVariants(rows.map(VariantListing.fromMap).toList());
   }
 
-  Future<List<ProductListing>> search(
-    String searchTerm,
-    SearchFilter filter,
-    SearchSort sortBy,
-  ) async {
-    final term = cleanText(searchTerm);
+  Future<List<ProductListing>> search(ProductQuery search) async {
+    final term = cleanText(search.term);
     var query = supabase.from('product_listings').select();
 
     if (term.isNotEmpty) {
-      final column = switch (filter) {
-        SearchFilter.name => 'name',
-        SearchFilter.store => 'store_name',
-        SearchFilter.city => 'store_city',
-      };
-      query = query.ilike(column, '%${escapeLike(term)}%');
+      final pattern = quoteFilter('%${escapeLike(term)}%');
+      query = query.or(
+        [
+          for (final column in ['name', 'brand', 'store_name', 'store_city'])
+            '$column.ilike.$pattern',
+        ].join(','),
+      );
     }
+    if (search.inStockOnly) query = query.gt('in_stock_count', 0);
+    if (search.requestedOnly) query = query.gt('open_requests', 0);
 
-    final rows = await switch (sortBy) {
+    final rows = await switch (search.sort) {
       SearchSort.name => query.order('name', ascending: true),
       SearchSort.lastUpdated => query.order('last_updated', ascending: false),
-      SearchSort.isRequested => query
+      SearchSort.mostRequested => query
           .order('open_requests', ascending: false)
           .order('last_updated', ascending: false),
     }.limit(100);

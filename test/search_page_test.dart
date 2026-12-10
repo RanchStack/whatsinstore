@@ -1,62 +1,184 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:whats_in_store_app/controllers/product_controller.dart';
+import 'package:whats_in_store_app/models/listing.dart';
+import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/search_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/providers/request_provider.dart';
+import 'package:whats_in_store_app/theme.dart';
+import 'package:whats_in_store_app/utils/results_layout.dart';
+import 'package:whats_in_store_app/widgets/product_tile.dart';
+
+import 'fixtures.dart';
+
+class _FakeRequests extends RequestProvider {
+  final List<ListingRequest> mine;
+  _FakeRequests(this.mine);
+
+  @override
+  List<ListingRequest> get userRequests => mine;
+}
+
+/// Records searches and answers with [found].
+class _FakeProvider extends ProductProvider {
+  List<ProductListing> found;
+  final searches = <ProductQuery>[];
+  _FakeProvider(this.found);
+
+  @override
+  List<ProductListing> get products => found;
+
+  @override
+  Future<void> fetchProducts(ProductQuery query) async {
+    searches.add(query);
+    notifyListeners();
+  }
+}
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  late Widget app;
+  late _FakeProvider provider;
 
-  group('SearchPage filter dialog displays correctly', () {
-    setUp(() {
-      app = MaterialApp(
-        home: ChangeNotifierProvider(
-          create: (_) => ProductProvider(),
-          child: const SearchPage(),
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await resultsLayout.load();
+    provider = _FakeProvider([
+      honeyListing(),
+      honeyListing(name: 'Sourdough loaf'),
+    ]);
+  });
+
+  Future<void> open(
+    WidgetTester tester, {
+    List<ListingRequest> mine = const [],
+  }) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<ProductProvider>.value(value: provider),
+          ChangeNotifierProvider<RequestProvider>(
+            create: (_) => _FakeRequests(mine),
+          ),
+        ],
+        child: MaterialApp(theme: buildTheme(), home: const SearchPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('opens with everything, newest first', (tester) async {
+    await open(tester);
+    expect(provider.searches.single.term, '');
+    expect(provider.searches.single.isNarrowed, isFalse);
+    expect(provider.searches.single.sort, SearchSort.lastUpdated);
+    expect(find.text('2 results'), findsOneWidget);
+    expect(find.text('Sourdough loaf'), findsOneWidget);
+  });
+
+  testWidgets('searches once typing pauses, and can be cleared', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.enterText(find.byKey(const ValueKey('search')), 'hon');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(find.byKey(const ValueKey('search')), 'honey');
+    expect(provider.searches, hasLength(1));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(provider.searches, hasLength(2));
+    expect(provider.searches.last.term, 'honey');
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump();
+    expect(provider.searches.last.term, '');
+  });
+
+  testWidgets('filters and sorting combine with the search', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('In stock'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Requested'));
+    await tester.tap(find.text('Requested'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Newest first'));
+    await tester.tap(find.text('Newest first'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Most requested'));
+    await tester.pumpAndSettle();
+    final last = provider.searches.last;
+    expect(
+      (last.inStockOnly, last.requestedOnly, last.sort),
+      (true, true, SearchSort.mostRequested),
+    );
+  });
+
+  testWidgets('switches to a grid and remembers it', (tester) async {
+    await open(tester);
+    expect(find.byType(ProductTile), findsNWidgets(2));
+    await tester.tap(find.byIcon(Icons.grid_view_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductTile), findsNothing);
+    expect(find.byType(ProductGridTile), findsNWidgets(2));
+
+    final nextLaunch = ResultsLayoutChoice();
+    await nextLaunch.load();
+    expect(nextLaunch.value, ResultsLayout.grid);
+  });
+
+  testWidgets('knows which requests are yours', (tester) async {
+    provider.found = [honeyListing()];
+    await open(tester);
+    expect(find.byTooltip('Stock check requested'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(
+      tester,
+      mine: [ListingRequest(listing: honeyListing(), request: honeyRequest())],
+    );
+    expect(find.byTooltip('You asked for a stock check'), findsOneWidget);
+
+    // An answered request isn't waiting any more.
+    await tester.pumpWidget(const SizedBox());
+    await open(
+      tester,
+      mine: [
+        ListingRequest(
+          listing: honeyListing(),
+          request: honeyRequest(status: RequestStatus.answered),
         ),
-      );
-    });
-    testWidgets('Search dialog opens and closes correctly', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
+      ],
+    );
+    expect(find.byTooltip('Stock check requested'), findsOneWidget);
+  });
 
-      await tester.tap(find.byIcon(Icons.filter_list));
-      await tester.pumpAndSettle();
+  testWidgets('offers a way out when nothing matches', (tester) async {
+    await open(tester);
+    provider.found = [];
+    await tester.tap(find.text('In stock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches that yet'), findsOneWidget);
+    await tester.tap(find.text('Clear search and filters'));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.isNarrowed, isFalse);
+  });
 
-      expect(find.byType(AlertDialog), findsOneWidget);
-
-      await tester.tap(find.text('close'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AlertDialog), findsNothing);
-    });
-
-    testWidgets('Filter options display on the Search dialog', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      await tester.tap(find.byIcon(Icons.filter_list));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Name'), findsAtLeastNWidgets(2));
-      expect(find.text('Store'), findsOneWidget);
-      expect(find.text('City'), findsOneWidget);
-    });
-
-    testWidgets('Sort options exist on the Search dialog', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      await tester.tap(find.byIcon(Icons.filter_list));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Name'), findsAtLeastNWidgets(2));
-      expect(find.text('Last Updated'), findsOneWidget);
-      expect(find.text('Active Request'), findsOneWidget);
-    });
+  testWidgets('a failed load says so and can be retried', (tester) async {
+    // No Supabase in tests, so the real provider fails.
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ProductProvider()),
+          ChangeNotifierProvider(create: (_) => RequestProvider()),
+        ],
+        child: const MaterialApp(home: SearchPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Couldn't load products"), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 }

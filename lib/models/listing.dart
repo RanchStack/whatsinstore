@@ -7,6 +7,8 @@ import 'package:whats_in_store_app/utils/options.dart';
 DateTime? _date(Object? value) =>
     value == null ? null : DateTime.parse(value as String).toLocal();
 
+String formatPrice(double price) => '\$${price.toStringAsFixed(2)}';
+
 /// One product at one store (a row of `public.product_listings`): what search results,
 /// the home page and the top of the product page show.
 class ProductListing {
@@ -31,6 +33,11 @@ class ProductListing {
   final String? latestPhotoPath;
   final int openRequests;
 
+  /// The best stock level among the variants; null when no report gives one.
+  final StockLevel? topStockLevel;
+  final double? minPrice;
+  final double? maxPrice;
+
   const ProductListing({
     required this.productId,
     required this.name,
@@ -50,6 +57,9 @@ class ProductListing {
     this.reportedAt,
     this.latestPhotoPath,
     this.openRequests = 0,
+    this.topStockLevel,
+    this.minPrice,
+    this.maxPrice,
   });
 
   factory ProductListing.fromMap(Map<String, dynamic> map) => ProductListing(
@@ -71,7 +81,18 @@ class ProductListing {
     reportedAt: _date(map['reported_at']),
     latestPhotoPath: map['latest_photo_path'] as String?,
     openRequests: (map['open_requests'] as num?)?.toInt() ?? 0,
+    topStockLevel: StockLevel.fromDb(map['top_stock_level'] as String?),
+    minPrice: (map['min_price'] as num?)?.toDouble(),
+    maxPrice: (map['max_price'] as num?)?.toDouble(),
   );
+
+  /// "\$9.50", "from \$5.29" when variants differ, or null without a price.
+  String? get priceLabel {
+    final min = minPrice;
+    if (min == null) return null;
+    final price = formatPrice(min);
+    return maxPrice != null && maxPrice! > min ? 'from $price' : price;
+  }
 
   /// The newest stock-report photo, else the product's own photo.
   String? get imageUrl =>

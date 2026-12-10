@@ -9,6 +9,7 @@ class ProductProvider extends ChangeNotifier {
   final ProductController _controller = ProductController.instance;
 
   bool _isLoading = false;
+  int _searchCount = 0;
   String? _error;
   List<ProductListing> _products = [];
 
@@ -40,23 +41,26 @@ class ProductProvider extends ChangeNotifier {
   List<UpdateRequest> get requests => _requests;
   UpdateRequest? get request => _requests.isEmpty ? null : _requests.first;
 
-  Future<void> fetchProducts(
-    String searchTerm,
-    SearchFilter filter,
-    SearchSort sortBy,
-  ) async {
+  /// Loads the products matching [query]. Results already on screen stay until
+  /// the new ones arrive; if searches overlap, only the latest one counts.
+  Future<void> fetchProducts(ProductQuery query) async {
+    final search = ++_searchCount;
     _isLoading = true;
     _error = null;
     notifyListeners();
+    List<ProductListing> found = [];
+    String? error;
     try {
-      _products = await _controller.search(searchTerm, filter, sortBy);
+      found = await _controller.search(query);
     } catch (e) {
-      _products = [];
-      _error = 'Search failed: $e';
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      debugPrint('Search failed: $e');
+      error = "Couldn't load products. Check your connection and try again.";
     }
+    if (search != _searchCount) return;
+    _products = found;
+    _error = error;
+    _isLoading = false;
+    notifyListeners();
   }
 
   void setProduct(

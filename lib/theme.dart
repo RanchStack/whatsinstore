@@ -93,6 +93,7 @@ ThemeData buildTheme() {
     fontFamily: WordmarkStyle.fontFamily,
   );
 
+  // Styles set on components replace the base style, so each names the font.
   return base.copyWith(
     scaffoldBackgroundColor: AppColors.canvas,
     textTheme: base.textTheme
@@ -120,6 +121,7 @@ ThemeData buildTheme() {
       shape: Border(bottom: BorderSide(color: AppColors.line)),
       centerTitle: false,
       titleTextStyle: TextStyle(
+        fontFamily: WordmarkStyle.fontFamily,
         color: AppColors.ink,
         fontSize: 20,
         fontWeight: FontWeight.w600,
@@ -142,7 +144,11 @@ ThemeData buildTheme() {
         elevation: 0,
         minimumSize: const Size(64, 48),
         shape: rounded,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        textStyle: const TextStyle(
+          fontFamily: WordmarkStyle.fontFamily,
+          fontWeight: FontWeight.w600,
+          fontSize: 16,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -151,13 +157,20 @@ ThemeData buildTheme() {
         side: const BorderSide(color: AppColors.primary, width: 1.5),
         minimumSize: const Size(64, 48),
         shape: rounded,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        textStyle: const TextStyle(
+          fontFamily: WordmarkStyle.fontFamily,
+          fontWeight: FontWeight.w600,
+          fontSize: 16,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.primary,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: WordmarkStyle.fontFamily,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -170,7 +183,10 @@ ThemeData buildTheme() {
       backgroundColor: AppColors.canvas,
       selectedColor: AppColors.primaryWash,
       side: const BorderSide(color: AppColors.line),
-      labelStyle: const TextStyle(color: AppColors.ink),
+      labelStyle: const TextStyle(
+        fontFamily: WordmarkStyle.fontFamily,
+        color: AppColors.ink,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
     // Outlined, rounded fields that match the buttons (12px corners, 48px+).
@@ -191,19 +207,29 @@ ThemeData buildTheme() {
     ),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: AppColors.ink,
-      contentTextStyle: TextStyle(color: Colors.white),
+      contentTextStyle: TextStyle(
+        fontFamily: WordmarkStyle.fontFamily,
+        color: Colors.white,
+      ),
       behavior: SnackBarBehavior.floating,
     ),
     dividerTheme: const DividerThemeData(color: AppColors.line),
   );
 }
 
-/// Small yellow pill with an icon, used for "requested" / "answered" badges.
+/// Small pill with an icon (yellow unless given), used for "requested" /
+/// "answered" badges.
 class AppBadge extends StatelessWidget {
   final IconData icon;
   final String? label;
+  final Color color;
 
-  const AppBadge({required this.icon, this.label, super.key});
+  const AppBadge({
+    required this.icon,
+    this.label,
+    this.color = AppColors.discovery,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +239,7 @@ class AppBadge extends StatelessWidget {
         vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: AppColors.discovery,
+        color: color,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(

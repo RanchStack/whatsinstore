@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/request_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
-import 'package:whats_in_store_app/models/stock_level.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/history_page.dart';
 import 'package:whats_in_store_app/pages/stock_update_page.dart';
@@ -11,6 +10,7 @@ import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/dates.dart';
+import 'package:whats_in_store_app/widgets/stock_pill.dart';
 import 'package:whats_in_store_app/widgets/product_image.dart';
 import 'package:whats_in_store_app/widgets/variant_chips.dart';
 
@@ -63,8 +63,7 @@ class _ProductPageState extends State<ProductPage> {
     List<VariantListing> variants,
     VariantListing? selected,
   ) async {
-    String? variantId;
-    String? variantLabel;
+    VariantListing? variant;
     if (variants.length > 1 && selected != null) {
       final choice = await showDialog<String>(
         context: context,
@@ -85,12 +84,10 @@ class _ProductPageState extends State<ProductPage> {
       );
       if (choice == null) return;
       if (choice == 'one') {
-        variantId = selected.variantId;
-        variantLabel = selected.label;
+        variant = selected;
       }
     } else if (selected != null && !selected.variant.isPlain) {
-      variantId = selected.variantId;
-      variantLabel = selected.label;
+      variant = selected;
     }
 
     if (!mounted) return;
@@ -100,8 +97,7 @@ class _ProductPageState extends State<ProductPage> {
     try {
       final request = await context.read<RequestProvider>().addRequest(
         listing,
-        variantId: variantId,
-        variantLabel: variantLabel,
+        variant: variant,
       );
       products.addRequest(request);
       message = 'Your request for a stock check has been sent.';
@@ -199,7 +195,8 @@ class _ProductPageState extends State<ProductPage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.discoveryWash,
+                          // Green: this is the user's own request.
+                          color: AppColors.availabilityWash,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -330,18 +327,10 @@ class _VariantStock extends StatelessWidget {
 
   const _VariantStock(this.variant);
 
-  static (Color, Color) _levelColors(StockLevel? level) => switch (level) {
-    StockLevel.lots => (AppColors.availability, AppColors.ink),
-    StockLevel.some => (AppColors.availabilityWash, AppColors.availabilityInk),
-    StockLevel.few => (AppColors.roseWash, AppColors.roseInk),
-    StockLevel.none => (AppColors.rose, Colors.white),
-    null => (AppColors.surface, AppColors.muted),
-  };
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final (bg, fg) = _levelColors(variant.stockLevel);
+    final (bg, fg) = stockColors(variant.stockLevel);
     final muted = textTheme.bodySmall?.copyWith(color: AppColors.muted);
 
     return Card(

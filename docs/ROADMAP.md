@@ -80,7 +80,7 @@ can only post for their store, etc.).
       "still there" / "gone" confirmations
 - [ ] Barcode scanning (`mobile_scanner`) → autofill from Open Food Facts family; manual entry
       for everything else
-- [ ] Stock-level labels on search results and request lists (Lots / Some / Few left / Sold out)
+- [x] Stock-level labels on search results and request lists (Lots / Some / Few left / Sold out)
 - [ ] Open requests feed per store ("3 people want checks at this store")
 - [ ] Push notifications via **Firebase Cloud Messaging** (request answered, watched item seen)
 
