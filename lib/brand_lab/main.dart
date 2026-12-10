@@ -424,7 +424,7 @@ class _AppIconTile extends StatelessWidget {
         child: BrandLogo(
           spec: spec,
           variant: LogoVariant.icon,
-          surface: inverted ? LogoSurface.indigo : LogoSurface.light,
+          surface: inverted ? LogoSurface.indigo : LogoSurface.lightMono,
         ),
       ),
       const SizedBox(height: 6),

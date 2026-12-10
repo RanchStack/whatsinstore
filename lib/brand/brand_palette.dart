@@ -28,7 +28,11 @@ enum LogoSurface {
   /// White (the default): indigo pin, white interior, golden bag.
   light,
 
-  /// Indigo, e.g. the indigo app icon or an indigo header: white pin,
+  /// White, in indigo only: the app icon, where a golden bag is too faint at
+  /// small sizes.
+  lightMono,
+
+  /// Indigo, e.g. an indigo header: white pin,
   /// indigo interior, white bag, white letters, golden period.
   indigo,
 }
@@ -64,6 +68,14 @@ class LogoColors {
       bagDots: p.white,
       letters: p.indigo,
       period: p.yellow,
+    ),
+    LogoSurface.lightMono => LogoColors(
+      pin: p.indigo,
+      interior: p.white,
+      bag: p.indigo,
+      bagDots: p.white,
+      letters: p.indigo,
+      period: p.indigo,
     ),
     LogoSurface.indigo => LogoColors(
       pin: p.white,

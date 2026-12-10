@@ -36,6 +36,13 @@ void main() {
     expect(c.period, p.yellow);
   });
 
+  test('the app icon is indigo only, on white', () {
+    const p = BrandPalette();
+    final c = LogoColors.of(p, LogoSurface.lightMono);
+    expect([c.pin, c.bag], everyElement(p.indigo));
+    expect([c.interior, c.bagDots], everyElement(p.white));
+  });
+
   testWidgets('every logo variant renders', (tester) async {
     for (final v in LogoVariant.values) {
       await tester.pumpWidget(

@@ -22,8 +22,9 @@ import 'package:whats_in_store_app/brand/logo.dart';
 
 const _palette = BrandPalette();
 
-/// The app icon: white pin and bag on indigo (chosen 2026-11-29).
-const _appIconSurface = LogoSurface.indigo;
+/// The app icon: indigo pin and bag on white. If
+/// this changes, change ic_launcher_background.xml (Android) to match.
+const _appIconSurface = LogoSurface.lightMono;
 
 void main() {
   final skip = !Platform.environment.containsKey('EXPORT_BRAND');
@@ -80,13 +81,13 @@ void main() {
       'branding/app-icon-indigo-1024.png',
       1024,
       LogoSurface.indigo,
-      markHeight: 0.62,
+      markHeight: 0.7,
     );
     await r.tile(
       'branding/app-icon-white-1024.png',
       1024,
-      LogoSurface.light,
-      markHeight: 0.62,
+      _appIconSurface,
+      markHeight: 0.7,
     );
 
     // iOS: full-bleed, opaque squares (iOS rounds the corners itself).
@@ -101,11 +102,11 @@ void main() {
         '$ios/${image['filename']}',
         (points * scale).round(),
         _appIconSurface,
-        markHeight: 0.62,
+        markHeight: 0.7,
       );
     }
 
-    // Android: an adaptive icon (indigo background colour + the mark as a
+    // Android: an adaptive icon (white background colour + the mark as a
     // transparent foreground inside the 66dp safe zone), plus legacy squares.
     const res = 'android/app/src/main/res';
     for (final (density, scale) in [
@@ -119,13 +120,13 @@ void main() {
         '$res/mipmap-$density/ic_launcher.png',
         (48 * scale).round(),
         _appIconSurface,
-        markHeight: 0.62,
+        markHeight: 0.7,
       );
       await r.tile(
         '$res/mipmap-$density/ic_launcher_foreground.png',
         (108 * scale).round(),
         _appIconSurface,
-        markHeight: 0.5,
+        markHeight: 0.57,
         transparent: true,
       );
     }
@@ -137,13 +138,13 @@ void main() {
         'web/icons/Icon-$size.png',
         size,
         _appIconSurface,
-        markHeight: 0.62,
+        markHeight: 0.7,
       );
       await r.tile(
         'web/icons/Icon-maskable-$size.png',
         size,
         _appIconSurface,
-        markHeight: 0.55,
+        markHeight: 0.62,
       );
     }
   });

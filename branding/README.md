@@ -14,8 +14,8 @@ That also rewrites the iOS, Android and web app icons.
 | `icon.png` | The pin alone: avatars, small placements |
 | `*-on-indigo.png` | The same, for indigo backgrounds (white pin, bag and letters) |
 | `search-symbol.png` | Magnifier with the bag: search and loading moments |
-| `app-icon-indigo-1024.png` | The app icon (the one installed on devices) |
-| `app-icon-white-1024.png` | The white app-icon alternative |
+| `app-icon-indigo-1024.png` | The indigo app-icon alternative |
+| `app-icon-white-1024.png` | The app icon (the one installed on devices) |
 
 All PNGs except the app icons have transparent backgrounds.
 
