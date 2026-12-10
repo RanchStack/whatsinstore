@@ -25,6 +25,15 @@ class SplashTimeline {
 
   static const _defaults = [0.25, 1.45, 0.35, 0.6, 0.5, 1.1, 0.7, 0.6, 0.6];
 
+  /// The short version: one quick sweep, the period pops straight into the
+  /// bag (no box: reveal and open take no time), then lift, pin and glide.
+  static const quick = SplashTimeline([
+    0.05, 0.6, 0.1, 0, 0, 0.2, 0.35, 0.25, 0.25, //
+  ]);
+
+  /// Whether the bag arrives in a box or straight from the period.
+  bool get hasBox => durations[SplashStage.reveal.index] > 0;
+
   double get total => durations.fold(0, (a, b) => a + b);
 
   double start(SplashStage stage) {
@@ -58,8 +67,8 @@ enum SplashMode {
   /// The whole story (about 6.2s). Meant for the first launch.
   full,
 
-  /// Starts with the bag already found and plays lift → pin (about 1.9s).
-  /// Meant for later launches.
+  /// A quick magnifier sweep that finds the bag and becomes the pin, without
+  /// the box (about 1.8s). Meant for later launches.
   short,
 
   /// The final logo, faded in. For reduced-motion users.

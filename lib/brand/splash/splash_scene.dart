@@ -58,10 +58,7 @@ class SplashScene {
   /// the page's logo: the settle stage. Reduced motion skips the glide.
   double landing(SplashMode mode, double t) => switch (mode) {
     SplashMode.full => timeline.progress(SplashStage.settle, t),
-    SplashMode.short => timeline.progress(
-      SplashStage.settle,
-      timeline.start(SplashStage.lift) + t,
-    ),
+    SplashMode.short => SplashTimeline.quick.progress(SplashStage.settle, t),
     SplashMode.still => 1,
   };
 
@@ -76,25 +73,27 @@ class SplashScene {
   /// Length of the given version, in seconds.
   double duration(SplashMode mode) => switch (mode) {
     SplashMode.full => timeline.total,
-    SplashMode.short => timeline.total - timeline.start(SplashStage.lift),
+    SplashMode.short => SplashTimeline.quick.total,
     SplashMode.still => 0.3,
   };
 
   /// Paints [mode] at [t] seconds into it.
   void paintMode(Canvas canvas, SplashMode mode, double t) {
-    final (time, fadeIn) = switch (mode) {
-      SplashMode.full => (t, 0.0),
-      SplashMode.short => (timeline.start(SplashStage.lift) + t, 0.25),
-      SplashMode.still => (timeline.total, 0.3),
-    };
-    final alpha =
-        fadeIn == 0 ? 1.0 : Curves.easeOut.transform((t / fadeIn).clamp(0, 1));
-    _withAlpha(canvas, alpha, () => paint(canvas, time));
+    switch (mode) {
+      case SplashMode.full:
+        paint(canvas, t);
+      case SplashMode.short:
+        paint(canvas, t, SplashTimeline.quick);
+      case SplashMode.still:
+        final alpha = Curves.easeOut.transform((t / 0.3).clamp(0, 1));
+        _withAlpha(canvas, alpha, () => paint(canvas, timeline.total));
+    }
   }
 
-  /// Paints the full story at [t] seconds.
-  void paint(Canvas canvas, double t) {
-    final tl = timeline;
+  /// Paints the story at [t] seconds along [on] (the full [timeline] unless
+  /// given).
+  void paint(Canvas canvas, double t, [SplashTimeline? on]) {
+    final tl = on ?? timeline;
     double p(SplashStage s) => tl.progress(s, t);
 
     canvas.save();
@@ -129,12 +128,16 @@ class SplashScene {
       }
     }
 
-    if (t >= tl.start(SplashStage.scan)) _paintMark(canvas, t, p);
+    if (t >= tl.start(SplashStage.scan)) _paintMark(canvas, tl, t, p);
     canvas.restore();
   }
 
-  void _paintMark(Canvas canvas, double t, double Function(SplashStage) p) {
-    final tl = timeline;
+  void _paintMark(
+    Canvas canvas,
+    SplashTimeline tl,
+    double t,
+    double Function(SplashStage) p,
+  ) {
     final stage = tl.stageAt(t);
     // Starts clear of the "w" so the sweep covers every letter.
     final scanStart = Offset(_layout.wordOffset.dx - 0.5 * _f, _inkY);
@@ -229,7 +232,7 @@ class SplashScene {
       canvas.drawOval(body.interior, Paint()..color = spec.palette.white);
       canvas.save();
       canvas.clipPath(Path()..addOval(body.interior));
-      _paintLensContent(canvas, t, p, body, centre, radius, zoom);
+      _paintLensContent(canvas, tl, t, p, body, centre, radius, zoom);
       canvas.restore();
       canvas.restore();
     });
@@ -238,6 +241,7 @@ class SplashScene {
   /// What the lens shows, in mark units (outer radius 1, centred).
   void _paintLensContent(
     Canvas canvas,
+    SplashTimeline tl,
     double t,
     double Function(SplashStage) p,
     MarkBody body,
@@ -245,7 +249,6 @@ class SplashScene {
     double radius,
     double zoom,
   ) {
-    final tl = timeline;
     final reveal = p(SplashStage.reveal);
     final open = p(SplashStage.open);
     final emerge = p(SplashStage.emerge);
@@ -253,8 +256,9 @@ class SplashScene {
     final bag = spec.bag;
 
     // 1. The magnified wordmark: a scaled copy, clipped to the lens. It fades
-    //    away as the period becomes the box.
-    final lettersAlpha = 1 - Curves.easeIn.transform(_span(reveal, 0, 0.6));
+    //    away as the period becomes the box (or, in the short version, the bag).
+    final change = tl.hasBox ? reveal : emerge;
+    final lettersAlpha = 1 - Curves.easeIn.transform(_span(change, 0, 0.6));
     if (lettersAlpha > 0) {
       final word = t >= tl.start(SplashStage.reveal) ? _wordNoPeriod : _word;
       _withAlpha(canvas, lettersAlpha, () {
@@ -272,7 +276,7 @@ class SplashScene {
     //    swing open (same gold), the bag rises out, then the flaps fold back
     //    and the box shrinks away in place behind the bag. Nothing slides,
     //    fades or changes colour.
-    if (t >= tl.start(SplashStage.reveal) && emerge < 1) {
+    if (tl.hasBox && t >= tl.start(SplashStage.reveal) && emerge < 1) {
       const boxW = 0.74, boxH = 0.56, boxY = 0.26;
       final g = Curves.easeInOutCubic.transform(reveal);
       final dotR = _dot.width / 2 * zoom / radius;
@@ -354,6 +358,27 @@ class SplashScene {
         canvas.drawRRect(box, paint);
         canvas.restore();
       }
+    } else if (t >= tl.start(SplashStage.emerge) && emerge < 1) {
+      // Short version: the magnified period swells straight into the bag.
+      final parts = bag.parts(centre: Offset.zero, radius: inner);
+      final dotR = _dot.width / 2 * zoom / radius;
+      final dot = RRect.fromRectAndRadius(
+        Rect.fromCircle(center: Offset.zero, radius: dotR),
+        Radius.circular(dotR),
+      );
+      final grow = Curves.easeOutBack.transform(_span(emerge, 0.35, 1));
+      if (grow > 0) {
+        parts.paintHandle(canvas, spec.palette.yellow, grow: grow);
+      }
+      canvas.drawRRect(
+        RRect.lerp(
+          dot,
+          parts.body,
+          Curves.easeOutCubic.transform(_span(emerge, 0, 0.8)),
+        )!,
+        Paint()..color = spec.palette.yellow,
+      );
+      parts.paintDots(canvas, spec.palette.white, scale: _span(emerge, 0.6, 1));
     } else if (t >= tl.end(SplashStage.emerge)) {
       bag.paint(
         canvas,

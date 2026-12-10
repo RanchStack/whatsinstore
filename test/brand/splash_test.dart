@@ -31,7 +31,7 @@ void main() {
         rec.endRecording().dispose();
       }
     }
-    expect(scene.duration(SplashMode.short), lessThan(2));
+    expect(scene.duration(SplashMode.short), closeTo(1.8, 1e-9));
     scene.dispose();
   });
 }
