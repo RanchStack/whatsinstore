@@ -1,4 +1,4 @@
-package com.example.whats_in_store_app
+package ca.whatsinstore.app
 
 import io.flutter.embedding.android.FlutterActivity
 

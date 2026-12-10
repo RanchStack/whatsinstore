@@ -1,106 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:whats_in_store_app/models/product.dart';
-import 'package:whats_in_store_app/models/product_update_request.dart';
-import 'package:whats_in_store_app/models/update_request.dart';
+import 'package:provider/provider.dart';
+import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/utils/dates.dart';
 import 'package:whats_in_store_app/widgets/product_tile.dart';
+
+import 'fixtures.dart';
+
+Widget _app({int openRequests = 1, int variantCount = 1}) =>
+    ChangeNotifierProvider<ProductProvider>(
+      create: (_) => ProductProvider(),
+      child: MaterialApp(
+        home: Scaffold(
+          body: ProductTile(
+            listing: honeyListing(
+              openRequests: openRequests,
+              variantCount: variantCount,
+            ),
+          ),
+        ),
+      ),
+    );
 
 void main() {
   group('Product Tile Tests', () {
-    Product product = Product(
-      id: '4fZ8KXqRm2hTD7aU9cLw',
-      name: 'Organic Honey',
-      store: "Nature's Market",
-      city: 'Caroline',
-      brand: "B's Honey",
-      size: '450g',
-      price: 6.98,
-      lastUpdated: DateTime.now().subtract(Duration(days: 7)),
-      isRequested: true,
-    );
-
-    UpdateRequest request = UpdateRequest(
-      userId: 'Jd7pRzTnXFhOq92vLw3mYcBaZtU1',
-      productId: '4fZ8KXqRm2hTD7aU9cLw',
-      createdDate: DateTime.now(),
-      isActive: true,
-    );
-
-    late ProductUpdateRequest productUpdateRequest;
-    late Widget app;
-
-    setUp(() {
-      productUpdateRequest = ProductUpdateRequest(
-        product: product,
-        request: request,
-      );
-      app = MaterialApp(
-        home: Scaffold(
-          body: ProductTile(productUpdateRequest: productUpdateRequest),
-        ),
-      );
+    testWidgets('displays product name, brand and store', (tester) async {
+      await tester.pumpWidget(_app());
+      expect(find.text('Organic Honey'), findsOneWidget);
+      expect(find.text("B's Honey"), findsOneWidget);
+      expect(find.text("Nature's Market, Caroline"), findsOneWidget);
     });
 
-    testWidgets('ProductTile displays product name', (
-      WidgetTester tester,
+    testWidgets('shows variant count only when there are several', (
+      tester,
     ) async {
-      await tester.pumpWidget(app);
+      await tester.pumpWidget(_app());
+      expect(find.textContaining('sizes/flavors'), findsNothing);
 
-      final nameFinder = find.text(productUpdateRequest.product.name);
-
-      expect(nameFinder, findsOneWidget);
+      await tester.pumpWidget(_app(variantCount: 3));
+      expect(find.text('3 sizes/flavors'), findsOneWidget);
     });
 
-    testWidgets('ProductTile displays size', (
-      WidgetTester tester,
+    testWidgets('shows request badge only when there are open requests', (
+      tester,
     ) async {
-      await tester.pumpWidget(app);
+      await tester.pumpWidget(_app());
+      expect(find.byIcon(Icons.query_stats), findsOneWidget);
 
-      final sizeFinder = find.text('size: ${productUpdateRequest.product.size}');
-
-      expect(sizeFinder, findsOneWidget);
+      await tester.pumpWidget(_app(openRequests: 0));
+      expect(find.byIcon(Icons.query_stats), findsNothing);
     });
 
-    testWidgets('ProductTile does not display color when null', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      final colorFinder = find.textContaining('color:');
-
-      expect(colorFinder, findsNothing);
-    });
-
-    testWidgets('ProductTile does not display flavor when null', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      final flavorFinder = find.textContaining('flavor:');
-
-      expect(flavorFinder, findsNothing);
-    });
-
-    testWidgets('ProductTile displays request icon if product is requested', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      final iconFinder = find.byIcon(Icons.query_stats);
-
-      expect(iconFinder, findsOneWidget);
-    });
-
-    testWidgets('ProductTile displays last updated date correctly', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(app);
-
-      final expectedDateText =
-          'Updated: ${product.lastUpdated.toLocal().toString().split(' ')[0]}';
-      final dateFinder = find.text(expectedDateText);
-
-      expect(dateFinder, findsOneWidget);
+    testWidgets('displays last updated date', (tester) async {
+      await tester.pumpWidget(_app());
+      final expected = 'Updated: ${formatDate(honeyListing().lastUpdated)}';
+      expect(find.text(expected), findsOneWidget);
     });
   });
 }

@@ -1,42 +1,64 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 
+enum RequestStatus { open, answered, cancelled }
+
+/// "Can someone check X at store Y?" (a row of `public.requests`).
+/// [variantId] is null when any size/flavor will do.
 class UpdateRequest {
-  String? id;
-  String userId;
-  String? productId;
-  DateTime createdDate;
-  DateTime? updatedDate;
-  bool isActive;
+  final String id;
+  final String productId;
+  final String storeId;
+  final String? variantId;
+  final String requesterId;
+  final RequestStatus status;
+  final DateTime createdAt;
+  final DateTime? answeredAt;
 
-  UpdateRequest({
-    this.id,
-    required this.userId,
+  const UpdateRequest({
+    required this.id,
     required this.productId,
-    required this.createdDate,
-    this.updatedDate,
-    required this.isActive,
+    required this.storeId,
+    this.variantId,
+    required this.requesterId,
+    required this.status,
+    required this.createdAt,
+    this.answeredAt,
   });
-
-  Map<String, dynamic> toMap() {
-    return {
-      'userId': userId,
-      'productId': productId,
-      'createdDate': createdDate,
-      'updatedDate': updatedDate,
-      'isActive': isActive,
-    };
-  }
 
   factory UpdateRequest.fromMap(Map<String, dynamic> map) {
     return UpdateRequest(
-      id: map['id'],
-      userId: map['userId'],
-      productId: map['productId'],
-      createdDate: (map['createdDate'] as Timestamp).toDate(),
-      updatedDate: map['updatedDate'] != null
-        ? (map['updatedDate'] as Timestamp).toDate()
-        : null,
-      isActive: map['isActive'] ?? true,
+      id: map['id'] as String,
+      productId: map['product_id'] as String,
+      storeId: map['store_id'] as String,
+      variantId: map['variant_id'] as String?,
+      requesterId: map['requester_id'] as String,
+      status: RequestStatus.values.byName(map['status'] as String),
+      createdAt: DateTime.parse(map['created_at'] as String).toLocal(),
+      answeredAt:
+          map['answered_at'] == null
+              ? null
+              : DateTime.parse(map['answered_at'] as String).toLocal(),
     );
   }
+
+  bool get isOpen => status == RequestStatus.open;
+  bool get isAnswered => status == RequestStatus.answered;
+  bool get isAnyVariant => variantId == null;
+
+  String get listingKey => '$productId@$storeId';
+}
+
+/// A request together with the product listing it's about.
+class ListingRequest {
+  final ProductListing listing;
+  final UpdateRequest request;
+
+  /// The requested variant's label ("1 kg · Creamy"), or null for "any".
+  final String? variantLabel;
+
+  const ListingRequest({
+    required this.listing,
+    required this.request,
+    this.variantLabel,
+  });
 }

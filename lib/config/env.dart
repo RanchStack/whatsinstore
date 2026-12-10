@@ -1,0 +1,25 @@
+/// Supabase connection settings.
+///
+/// Defaults point at the `whatsinstore-dev` project. The publishable key is meant to ship
+/// inside the app (row-level security protects the data), so it's fine to commit. Override
+/// both for another project with:
+///   flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...
+class Env {
+  static const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://gsfoxyeojycoruzotlfd.supabase.co',
+  );
+
+  static const supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_Um610vCjJDOFm_lQxPyufw_ot60i9It',
+  );
+
+  static const photosBucket = 'photos';
+
+  /// Public URL for a file in the photos bucket, or null when there's no photo.
+  static String? photoUrl(String? path) {
+    if (path == null || path.isEmpty) return null;
+    return '$supabaseUrl/storage/v1/object/public/$photosBucket/$path';
+  }
+}

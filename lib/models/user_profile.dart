@@ -1,26 +1,28 @@
 class UserProfile {
   final String id;
-  final String userId;
-  final String email;
+  final String? email;
   final String? username;
+  final String? displayName;
+  final bool wantsOwner;
 
-  UserProfile({
+  const UserProfile({
     required this.id,
-    required this.userId,
-    required this.email,
+    this.email,
     this.username,
+    this.displayName,
+    this.wantsOwner = false,
   });
 
-  Map<String, dynamic> toMap() {
-    return {'id': id, 'userId': userId, 'email': email, 'username': username};
-  }
-
-  factory UserProfile.fromMap(Map<String, dynamic> map) {
+  factory UserProfile.fromMap(Map<String, dynamic> map, {String? email}) {
     return UserProfile(
-      id: map['id'],
-      userId: map['userId'],
-      email: map['email'],
-      username: map['username'],
+      id: map['id'] as String,
+      email: email,
+      username: map['username'] as String?,
+      displayName: map['display_name'] as String?,
+      wantsOwner: (map['wants_owner'] as bool?) ?? false,
     );
   }
+
+  /// What to show for this person: username, else display name.
+  String? get name => username ?? displayName;
 }

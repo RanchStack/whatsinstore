@@ -1,0 +1,203 @@
+import 'package:flutter/material.dart';
+
+/// Brand palette. Text on yellow and green is always [ink]; text on solid rose
+/// is white. Green/rose text on white uses the *Ink shades (WCAG AA).
+class AppColors {
+  /// Primary: buttons, links, header, brand mark.
+  static const primary = Color(0xFF3634BD);
+  static const primaryWash = Color(0xFFEDEDFB);
+
+  /// Discovery: requests, highlights, the main floating action.
+  static const discovery = Color(0xFFFFD02F);
+  static const discoveryWash = Color(0xFFFFF6D6);
+
+  /// Availability: in stock, answered.
+  static const availability = Color(0xFF55DE80);
+  static const availabilityWash = Color(0xFFD9F8E3);
+  static const availabilityInk = Color(0xFF1C7A3E);
+
+  /// Rose: low stock, sold out, errors. White text on solid rose;
+  /// [roseInk] for rose text on white or on [roseWash].
+  static const rose = Color(0xFFF04473);
+  static const roseWash = Color(0xFFFDE3EA);
+  static const roseInk = Color(0xFFA3183F);
+
+  /// Canvas: page and card background.
+  static const canvas = Color(0xFFFFFFFF);
+  static const surface = Color(0xFFF5F5FA);
+  static const line = Color(0xFFE4E4EE);
+
+  /// Text: dark indigo, and a softer indigo-grey for secondary text.
+  static const ink = Color(0xFF1C1B4D);
+  static const muted = Color(0xFF5B5A8A);
+  static const error = roseInk;
+}
+
+ThemeData buildTheme() {
+  const scheme = ColorScheme(
+    brightness: Brightness.light,
+    primary: AppColors.primary,
+    onPrimary: Colors.white,
+    primaryContainer: AppColors.primaryWash,
+    onPrimaryContainer: AppColors.ink,
+    secondary: AppColors.discovery,
+    onSecondary: AppColors.ink,
+    secondaryContainer: AppColors.discoveryWash,
+    onSecondaryContainer: AppColors.ink,
+    tertiary: AppColors.availability,
+    onTertiary: AppColors.ink,
+    error: AppColors.error,
+    onError: Colors.white,
+    surface: AppColors.canvas,
+    onSurface: AppColors.ink,
+    onSurfaceVariant: AppColors.muted,
+    outline: AppColors.line,
+    outlineVariant: AppColors.line,
+    surfaceContainerLowest: AppColors.canvas,
+    surfaceContainerLow: AppColors.canvas,
+    surfaceContainer: AppColors.surface,
+    surfaceContainerHigh: AppColors.surface,
+    surfaceContainerHighest: AppColors.surface,
+  );
+
+  final rounded = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+  );
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+
+  return base.copyWith(
+    scaffoldBackgroundColor: AppColors.canvas,
+    textTheme: base.textTheme
+        .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink)
+        .copyWith(
+          headlineMedium: base.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
+          ),
+          headlineSmall: base.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
+          ),
+          titleMedium: base.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: AppColors.ink,
+          ),
+        ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.canvas,
+      foregroundColor: AppColors.ink,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      shape: Border(bottom: BorderSide(color: AppColors.line)),
+      centerTitle: false,
+      titleTextStyle: TextStyle(
+        color: AppColors.ink,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.canvas,
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.line),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        iconColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size(64, 48),
+        shape: rounded,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.primary, width: 1.5),
+        minimumSize: const Size(64, 48),
+        shape: rounded,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: AppColors.discovery,
+      foregroundColor: AppColors.ink,
+      elevation: 2,
+      shape: rounded,
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: AppColors.canvas,
+      selectedColor: AppColors.primaryWash,
+      side: const BorderSide(color: AppColors.line),
+      labelStyle: const TextStyle(color: AppColors.ink),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+    inputDecorationTheme: const InputDecorationTheme(
+      floatingLabelStyle: TextStyle(color: AppColors.primary),
+      focusedBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: AppColors.primary, width: 2),
+      ),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.primary,
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: AppColors.ink,
+      contentTextStyle: TextStyle(color: Colors.white),
+      behavior: SnackBarBehavior.floating,
+    ),
+    dividerTheme: const DividerThemeData(color: AppColors.line),
+  );
+}
+
+/// Small yellow pill with an icon, used for "requested" / "answered" badges.
+class AppBadge extends StatelessWidget {
+  final IconData icon;
+  final String? label;
+
+  const AppBadge({required this.icon, this.label, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: label == null ? 4 : 8,
+        vertical: 3,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.discovery,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: AppColors.ink, size: 18),
+          if (label != null) ...[
+            const SizedBox(width: 4),
+            Text(
+              label!,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

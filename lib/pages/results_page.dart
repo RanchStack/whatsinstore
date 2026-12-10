@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:whats_in_store_app/models/product_update_request.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
-import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/widgets/product_tile.dart';
 
@@ -16,17 +15,16 @@ class ResultsPage extends StatelessWidget {
     final productProvider = context.watch<ProductProvider>();
     final searchResults = context.watch<ProductProvider>().products;
     final isLoading = productProvider.isLoading;
+    final error = productProvider.error;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Results Page'),
+        title: const Text('Results'),
         actions: [
           IconButton(
             icon: const Icon(Icons.home),
             onPressed: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (context) => const HomePage()));
+              Navigator.of(context).popUntil((route) => route.isFirst);
             },
           ),
         ],
@@ -41,12 +39,19 @@ class ResultsPage extends StatelessWidget {
             MaterialPageRoute(builder: (context) => CreateProduct()),
           );
         },
-        tooltip: 'Filter & Sort',
+        tooltip: 'Add product',
         child: const Icon(Icons.add),
       ),
       body:
           isLoading
-              ? const Center(child: CircularProgressIndicator(color: Colors.teal))
+              ? const Center(child: CircularProgressIndicator())
+              : error != null
+              ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(error, textAlign: TextAlign.center),
+                ),
+              )
               : searchResults.isEmpty
               ? Center(
                 child: Column(
@@ -78,9 +83,9 @@ class ResultsPage extends StatelessWidget {
                 child: ListView.builder(
                   itemCount: searchResults.length,
                   itemBuilder: (context, index) {
-                    final ProductUpdateRequest product = searchResults[index];
+                    final ProductListing listing = searchResults[index];
 
-                    return ProductTile(productUpdateRequest: product);
+                    return ProductTile(listing: listing);
                   },
                 ),
               ),

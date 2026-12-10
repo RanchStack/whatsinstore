@@ -1,181 +1,328 @@
-import 'dart:io';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:camera/camera.dart';
-import 'package:whats_in_store_app/controllers/request_controller.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:whats_in_store_app/config/env.dart';
+import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/product.dart';
-import 'package:whats_in_store_app/models/product_update_request.dart';
-import 'package:whats_in_store_app/models/update_request.dart';
-import 'package:whats_in_store_app/services/db.dart';
+import 'package:whats_in_store_app/models/product_edit.dart';
+import 'package:whats_in_store_app/models/variant.dart';
+import 'package:whats_in_store_app/utils/text.dart';
+
+enum SearchFilter { name, store, city }
+
+enum SearchSort { name, lastUpdated, isRequested }
+
+/// A save the database refused because it would duplicate something.
+class DuplicateException implements Exception {
+  final String message;
+  const DuplicateException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// The user isn't allowed to edit this product directly (a claimed store's product).
+class NotAllowedException implements Exception {
+  const NotAllowedException();
+  @override
+  String toString() =>
+      'This store manages its own listings. Send a suggestion instead.';
+}
 
 class ProductController {
-  static FirebaseFirestore? _db;
   static const ProductController instance = ProductController._();
-  static const tableName = 'products';
+  static const maxPhotoBytes = 1024 * 1024; // matches the bucket's limit
 
   const ProductController._();
 
-  Future<FirebaseFirestore> get database async {
-    if (_db != null) {
-      return _db!;
+  // ---------------------------------------------------------------------------
+  // Photos
+  // ---------------------------------------------------------------------------
+
+  /// Uploads a photo into the signed-in user's folder and returns its storage path.
+  Future<String> uploadPhoto(XFile image) async {
+    final user = supabase.auth.currentUser;
+    if (user == null) throw StateError('Not signed in');
+
+    final bytes = await image.readAsBytes();
+    if (bytes.length > maxPhotoBytes) {
+      throw StateError('Photo is too large (max 1 MB)');
     }
 
-    _db = await getDatabase();
-    return _db!;
+    final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await supabase.storage
+        .from(Env.photosBucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+    return path;
   }
 
-  // found info here : https://firebase.google.com/docs/storage/flutter/upload-files
-  // info found here: https://medium.com/@bhavesh.sachala/upload-image-to-cloud-firestore-in-flutter-app-b8f92df372f4
-  Future<String> uploadImage(XFile image) async {
-    String fileName = DateTime.now().millisecondsSinceEpoch.toString();
-    Reference storageReference = FirebaseStorage.instance.ref().child(
-      'images/$fileName',
-    );
+  // ---------------------------------------------------------------------------
+  // Creating and reporting
+  // ---------------------------------------------------------------------------
 
-    UploadTask uploadTask = storageReference.putFile(File(image.path));
-    TaskSnapshot taskSnapshot = await uploadTask;
-    String imageUrl = await taskSnapshot.ref.getDownloadURL();
+  /// Creates a product with its first variant at [storeId], plus a stock report
+  /// when any stock info or a photo was given.
+  Future<ProductListing> create({
+    required ProductInput product,
+    required String storeId,
+    Map<String, String> options = const {},
+    String? barcode,
+    StockReportInput report = const StockReportInput(),
+    XFile? image,
+  }) async {
+    final photoPath = image != null ? await uploadPhoto(image) : null;
 
-    return imageUrl;
-  }
-
-  Future<Product> insert(Product product, XFile? image) async {
-    final db = await database;
-
-    if (image != null) {
-      String imageUrl = await uploadImage(image);
-      product.image = imageUrl;
-    }
-
-    final docRef = await db.collection('/$tableName').add(product.toMap());
-
-    final docSnap = await docRef.get();
-
-    final data = docSnap.data();
-    if (data == null) {
-      throw StateError('No data found in product snapshot');
-    }
-
-    var tempMap = {...data, 'id': docSnap.id};
-
-    return Product.fromMap(tempMap);
-  }
-
-  Future<Product> update(Product product, XFile? image) async {
-    final db = await database;
-
-    if (image != null) {
-      String imageUrl = await uploadImage(image);
-      product.image = imageUrl;
-    }
-
-    await db.collection('/$tableName').doc(product.id).update(product.toMap());
-
-    final requestSnapshot =
-        await db
-            .collection('requests')
-            .where('productId', isEqualTo: product.id)
-            .where('isActive', isEqualTo: true)
-            .get();
-
-    for (var doc in requestSnapshot.docs) {
-      await doc.reference.update({
-        'isActive': false,
-        'updatedDate': DateTime.now(),
-      });
-    }
-
-    final updatedDoc = await db.collection('/$tableName').doc(product.id).get();
-    final updatedProduct = Product.fromMap({
-      ...updatedDoc.data()!,
-      'id': updatedDoc.id,
-    });
-
-    return updatedProduct;
-  }
-
-  Future<Product> isRequestedUpdate(String productId, bool isRequested) async {
-    final db = await database;
-
-    final docRef = db.collection('products').doc(productId);
-
-    await docRef.update({'isRequested': isRequested});
-
-    final updatedDoc = await docRef.get();
-    final updatedProduct = Product.fromMap({
-      ...updatedDoc.data()!,
-      'id': updatedDoc.id,
-    });
-
-    return updatedProduct;
-  }
-
-  Future<List<Product>> getAllProducts() async {
-    final db = await database;
-
-    final snapshot = await db.collection('/$tableName').get();
-
-    final products =
-        snapshot.docs.map((doc) {
-          final data = doc.data();
-          return Product.fromMap({...data, 'id': doc.id});
-        }).toList();
-
-    return products;
-  }
-
-  // found info here: https://api.flutter.dev/flutter/dart-core/List-class.html
-  Future<List<ProductUpdateRequest>> getByPartialSearch(
-    String searchTerm,
-    String filter,
-    String sortBy,
-  ) async {
-    searchTerm = searchTerm.trim().toLowerCase();
-    filter = filter.trim().toLowerCase();
-    sortBy = sortBy.trim().toLowerCase();
-
-    final db = await database;
-    final snapshot = await db.collection('/$tableName').get();
-
-    List<ProductUpdateRequest> productList = [];
-
-    for (var doc in snapshot.docs) {
-      final data = doc.data();
-      Product product = Product.fromMap({...data, 'id': doc.id});
-
-      UpdateRequest? request = await RequestController.instance
-          .getLatestRequest(product.id!);
-
-      productList.add(ProductUpdateRequest(product: product, request: request));
-    }
-
-    if (filter == 'store') {
-      productList =
-          productList
-              .where((product) => product.product.store.contains(searchTerm))
-              .toList();
-    } else if (filter == 'name') {
-      productList =
-          productList
-              .where((product) => product.product.name.contains(searchTerm))
-              .toList();
-    } else if (filter == 'city') {
-      productList =
-          productList
-              .where((product) => product.product.city.contains(searchTerm))
-              .toList();
-    }
-
-    if (sortBy == 'name') {
-      productList.sort((a, b) => a.product.name.compareTo(b.product.name));
-    } else if (sortBy == 'lastUpdated') {
-      productList.sort(
-        (a, b) => b.product.lastUpdated.compareTo(a.product.lastUpdated),
+    final Map<String, dynamic> ids;
+    try {
+      ids = await supabase.rpc(
+        'add_product',
+        params: {
+          'p_name': product.name,
+          'p_store_id': storeId,
+          'p_brand': product.brand,
+          'p_description': product.description,
+          'p_image_path': photoPath,
+          'p_options': options,
+          'p_barcode': barcode,
+        },
       );
-    } else if (sortBy == 'isRequested') {
-      productList.sort((a, b) => a.product.isRequested ? -1 : 1);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        throw const DuplicateException(
+          'That barcode is already on another product.',
+        );
+      }
+      rethrow;
     }
 
-    return productList;
+    if (!report.isEmpty || photoPath != null) {
+      await _insertReport(
+        ids['variant_id'] as String,
+        storeId,
+        report,
+        photoPath,
+      );
+    }
+
+    return getProductListing(ids['product_id'] as String, storeId);
+  }
+
+  Future<void> reportStock({
+    required String variantId,
+    required String storeId,
+    required StockReportInput report,
+    XFile? image,
+  }) async {
+    final photoPath = image != null ? await uploadPhoto(image) : null;
+    await _insertReport(variantId, storeId, report, photoPath);
+  }
+
+  /// Open requests for this variant (and "any variant" ones) are answered by the database.
+  Future<void> _insertReport(
+    String variantId,
+    String storeId,
+    StockReportInput report,
+    String? photoPath,
+  ) async {
+    await supabase.from('stock_reports').insert({
+      ...report.toMap(),
+      'variant_id': variantId,
+      'store_id': storeId,
+      'photo_path': photoPath,
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Editing (every change is recorded in product_edits by the database)
+  // ---------------------------------------------------------------------------
+
+  /// False for a claimed store's product when the user isn't on that store's team.
+  Future<bool> canEditDirectly(ProductListing listing) async {
+    if (!listing.storeIsClaimed) return true;
+    final allowed = await supabase.rpc(
+      'can_edit_product',
+      params: {'p_product_id': listing.productId},
+    );
+    return allowed == true;
+  }
+
+  Future<void> updateProduct(String productId, ProductInput details) async {
+    final rows = await supabase
+        .from('products')
+        .update(details.toMap())
+        .eq('id', productId)
+        .select('id');
+    if (rows.isEmpty) throw const NotAllowedException();
+  }
+
+  Future<Variant> addVariant(
+    String productId,
+    Map<String, String> options, {
+    String? barcode,
+  }) async {
+    try {
+      final row =
+          await supabase
+              .from('product_variants')
+              .insert({
+                'product_id': productId,
+                'options': options,
+                'barcode': nullIfEmpty(barcode),
+              })
+              .select()
+              .single();
+      return Variant.fromMap(row);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        throw DuplicateException(
+          e.message.contains('barcode')
+              ? 'That barcode is already on another product.'
+              : 'This product already has that size/flavor.',
+        );
+      }
+      if (e.code == '42501') throw const NotAllowedException();
+      rethrow;
+    }
+  }
+
+  /// [changes] may include options, barcode, image_path and discontinued_at.
+  Future<void> updateVariant(
+    String variantId,
+    Map<String, dynamic> changes,
+  ) async {
+    try {
+      final rows = await supabase
+          .from('product_variants')
+          .update(changes)
+          .eq('id', variantId)
+          .select('id');
+      if (rows.isEmpty) throw const NotAllowedException();
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        throw const DuplicateException(
+          'Another size/flavor of this product already has those options or that barcode.',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// For a claimed store's products: send the change to the store's team.
+  Future<void> suggestEdit({
+    required String productId,
+    String? variantId,
+    required Map<String, dynamic> changes,
+    String? note,
+  }) async {
+    await supabase.from('product_suggestions').insert({
+      'product_id': productId,
+      'variant_id': variantId,
+      'changes': changes,
+      'note': nullIfEmpty(note),
+    });
+  }
+
+  Future<List<ProductEdit>> history(String productId) async {
+    final rows = await supabase
+        .from('product_edits')
+        .select('*, editor:profiles(username, display_name)')
+        .eq('product_id', productId)
+        .order('created_at', ascending: false)
+        .limit(200);
+    return rows.map(ProductEdit.fromMap).toList();
+  }
+
+  /// Puts back the values an edit replaced. This is itself logged as a new edit.
+  Future<void> restore(ProductEdit edit) async {
+    if (!edit.canRestore) return;
+    if (edit.isVariant) {
+      await updateVariant(edit.variantId!, edit.oldValues);
+    } else {
+      final rows = await supabase
+          .from('products')
+          .update(edit.oldValues)
+          .eq('id', edit.productId)
+          .select('id');
+      if (rows.isEmpty) throw const NotAllowedException();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reading
+  // ---------------------------------------------------------------------------
+
+  Future<ProductListing> getProductListing(
+    String productId,
+    String storeId,
+  ) async {
+    final row =
+        await supabase
+            .from('product_listings')
+            .select()
+            .eq('product_id', productId)
+            .eq('store_id', storeId)
+            .single();
+    return ProductListing.fromMap(row);
+  }
+
+  /// Product listings for these (productId, storeId) pairs, keyed by `productId@storeId`.
+  Future<Map<String, ProductListing>> getProductListings(
+    Iterable<(String, String)> pairs,
+  ) async {
+    final productIds = pairs.map((p) => p.$1).toSet().toList();
+    if (productIds.isEmpty) return {};
+    final rows = await supabase
+        .from('product_listings')
+        .select()
+        .inFilter('product_id', productIds);
+    final wanted = pairs.map((p) => '${p.$1}@${p.$2}').toSet();
+    return {
+      for (final listing in rows.map(ProductListing.fromMap))
+        if (wanted.contains(listing.key)) listing.key: listing,
+    };
+  }
+
+  /// Every variant of the product at this store, with its latest report.
+  Future<List<VariantListing>> getVariants(
+    String productId,
+    String storeId,
+  ) async {
+    final rows = await supabase
+        .from('listings')
+        .select()
+        .eq('product_id', productId)
+        .eq('store_id', storeId);
+    return sortVariants(rows.map(VariantListing.fromMap).toList());
+  }
+
+  Future<List<ProductListing>> search(
+    String searchTerm,
+    SearchFilter filter,
+    SearchSort sortBy,
+  ) async {
+    final term = cleanText(searchTerm);
+    var query = supabase.from('product_listings').select();
+
+    if (term.isNotEmpty) {
+      final column = switch (filter) {
+        SearchFilter.name => 'name',
+        SearchFilter.store => 'store_name',
+        SearchFilter.city => 'store_city',
+      };
+      query = query.ilike(column, '%${escapeLike(term)}%');
+    }
+
+    final rows = await switch (sortBy) {
+      SearchSort.name => query.order('name', ascending: true),
+      SearchSort.lastUpdated => query.order('last_updated', ascending: false),
+      SearchSort.isRequested => query
+          .order('open_requests', ascending: false)
+          .order('last_updated', ascending: false),
+    }.limit(100);
+
+    return rows.map(ProductListing.fromMap).toList();
   }
 }

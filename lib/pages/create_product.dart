@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:whats_in_store_app/pages/home_page.dart';
-import 'package:whats_in_store_app/widgets/product_details.dart';
+import 'package:whats_in_store_app/widgets/product_form.dart';
 
 class CreateProduct extends StatefulWidget {
   const CreateProduct({super.key});
@@ -16,24 +15,17 @@ class _CreateProductState extends State<CreateProduct> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create Product Page'),
+        title: const Text('Add Product'),
         actions: [
           IconButton(
             icon: const Icon(Icons.home),
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const HomePage(),
-                ),
-              );
+              Navigator.of(context).popUntil((route) => route.isFirst);
             },
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: ProductDetails(isUpdate: false),
-      ),
+      body: Padding(padding: const EdgeInsets.all(16.0), child: ProductForm()),
     );
   }
 }

@@ -1,192 +1,111 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:whats_in_store_app/models/product.dart';
-import 'package:whats_in_store_app/models/product_update_request.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/controllers/product_controller.dart';
+import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
-import 'package:whats_in_store_app/services/db.dart';
+import 'package:whats_in_store_app/models/variant.dart';
+
+class AlreadyRequestedException implements Exception {
+  const AlreadyRequestedException();
+}
 
 class RequestController {
-  static FirebaseFirestore? _db;
   static const RequestController instance = RequestController._();
   static const tableName = 'requests';
 
+  /// Answered requests stay on the home page this long.
+  static const answeredWindow = Duration(days: 7);
+
   const RequestController._();
 
-  Future<FirebaseFirestore> get database async {
-    if (_db != null) {
-      return _db!;
+  /// Asks for a stock check of one variant, or any variant when [variantId] is null.
+  /// Throws [AlreadyRequestedException] if the same request is already open.
+  Future<UpdateRequest> createRequest(
+    ProductListing listing, {
+    String? variantId,
+  }) async {
+    try {
+      final row =
+          await supabase
+              .from(tableName)
+              .insert({
+                'product_id': listing.productId,
+                'store_id': listing.storeId,
+                'variant_id': variantId,
+              })
+              .select()
+              .single();
+      return UpdateRequest.fromMap(row);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') throw const AlreadyRequestedException();
+      rethrow;
     }
-
-    _db = await getDatabase();
-    return _db!;
   }
 
-  Future<UpdateRequest> createRequest(String productId, String userId) async {
-    final request = UpdateRequest(
-      userId: userId,
-      productId: productId,
-      createdDate: DateTime.now(),
-      isActive: true,
+  Future<void> cancelRequest(String requestId) async {
+    await supabase
+        .from(tableName)
+        .update({'status': 'cancelled'})
+        .eq('id', requestId)
+        .eq('status', 'open');
+  }
+
+  /// The user's open requests for this product at this store.
+  Future<List<UpdateRequest>> getOpenRequests(
+    ProductListing listing,
+    String userId,
+  ) async {
+    final rows = await supabase
+        .from(tableName)
+        .select()
+        .eq('requester_id', userId)
+        .eq('product_id', listing.productId)
+        .eq('store_id', listing.storeId)
+        .eq('status', 'open')
+        .order('created_at', ascending: false);
+    return rows.map(UpdateRequest.fromMap).toList();
+  }
+
+  /// Open requests plus ones answered in the last week, newest first.
+  Future<List<ListingRequest>> getRequestsByUser(String userId) async {
+    final since =
+        DateTime.now().toUtc().subtract(answeredWindow).toIso8601String();
+    final rows = await supabase
+        .from(tableName)
+        .select()
+        .eq('requester_id', userId)
+        .or('status.eq.open,and(status.eq.answered,answered_at.gte.$since)')
+        .order('created_at', ascending: false);
+
+    final requests = rows.map(UpdateRequest.fromMap).toList();
+    final listings = await ProductController.instance.getProductListings(
+      requests.map((r) => (r.productId, r.storeId)),
     );
 
-    final db = await database;
+    final variantIds =
+        requests.map((r) => r.variantId).whereType<String>().toSet().toList();
+    final variantRows =
+        variantIds.isEmpty
+            ? const <Map<String, dynamic>>[]
+            : await supabase
+                .from('product_variants')
+                .select()
+                .inFilter('id', variantIds);
+    final variants = {
+      for (final v in variantRows.map(Variant.fromMap)) v.id: v,
+    };
 
-    final docRef = await db.collection('/$tableName').add(request.toMap());
-
-    final docSnap = await docRef.get();
-
-    final data = docSnap.data();
-    if (data == null) {
-      throw StateError('No data found in request snapshot');
-    }
-
-    await db.collection('products').doc(productId).update({
-      'isRequested': true,
-    });
-
-    var tempMap = {...data, 'id': docSnap.id};
-
-    return UpdateRequest.fromMap(tempMap);
-  }
-
-  Future<void> decativateRequest(String requestId) async {
-    final db = await database;
-
-    await db.collection('/$tableName').doc(requestId).update({'active': false});
-  }
-
-  Future<bool> deleteRequest(String productId, String requestId) async {
-    final db = await database;
-
-    await db.collection('/$tableName').doc(requestId).delete();
-
-    final deletedDoc = await db.collection('/$tableName').doc(requestId).get();
-
-    if (deletedDoc.exists) {
-      return false;
-    } else {
-      return true;
-    }
-  }
-
-  // to check if the curret user has an active request pending on the product
-  Future<bool> userHasRequest(String productId, String userId) async {
-    final db = await database;
-
-    final snapshot =
-        await db
-            .collection('/$tableName')
-            .where('userId', isEqualTo: userId)
-            .where('productId', isEqualTo: productId)
-            .where('isActive', isEqualTo: true)
-            .get();
-
-    if (snapshot.docs.isNotEmpty) {
-      return true;
-    } else {
-      return false;
-    }
-  }
-
-  Future<bool> hasRequest(String productId) async {
-    final db = await database;
-
-    final snapshot =
-        await db
-            .collection('/$tableName')
-            .where('productId', isEqualTo: productId)
-            .where('isActive', isEqualTo: true)
-            .get();
-
-    bool hasActiveRequest;
-
-    if (snapshot.docs.isNotEmpty) {
-      hasActiveRequest = true;
-    } else {
-      hasActiveRequest = false;
-    }
-
-    return hasActiveRequest;
-  }
-
-  Future<List<UpdateRequest>> getRequests(String productId) async {
-    final db = await database;
-
-    final snapshot =
-        await db
-            .collection('/$tableName')
-            .where('productId', isEqualTo: productId)
-            .where('isActive', isEqualTo: true)
-            .get();
-
-    final requests =
-        snapshot.docs.map((doc) {
-          final data = doc.data();
-          return UpdateRequest.fromMap({...data, 'id': doc.id});
-        }).toList();
-    return requests;
-  }
-
-  // get the latest request to show the date on the product page
-  Future<UpdateRequest?> getLatestRequest(String productId) async {
-    final db = await database;
-
-    final snapshot =
-        await db
-            .collection('/$tableName')
-            .where('productId', isEqualTo: productId)
-            .where('isActive', isEqualTo: true)
-            .get();
-
-    if (snapshot.docs.isNotEmpty) {
-      List<UpdateRequest> requests =
-          snapshot.docs.map((doc) {
-            final data = doc.data();
-            final tempMap = {...data, 'id': doc.id};
-            return UpdateRequest.fromMap(tempMap);
-          }).toList();
-
-      requests.sort((a, b) => b.createdDate.compareTo(a.createdDate));
-
-      return requests.first;
-    } else {
-      return null;
-    }
-  }
-
-  Future<List<ProductUpdateRequest>> getRequestsByUser(String userId) async {
-    final db = await database;
-
-    final requestSnapshot =
-        await db
-            .collection('/$tableName')
-            .where('userId', isEqualTo: userId)
-            .get();
-
-    final List<ProductUpdateRequest> requestsWithProducts = [];
-
-    for (var requestDoc in requestSnapshot.docs) {
-      final requestMap = {...requestDoc.data(), 'id': requestDoc.id};
-      final request = UpdateRequest.fromMap(requestMap);
-
-      final productDoc =
-          await db.collection('/products').doc(request.productId).get();
-
-      final productMap = {...?productDoc.data(), 'id': productDoc.id};
-      final product = Product.fromMap(productMap);
-
-      requestsWithProducts.add(
-        ProductUpdateRequest(request: request, product: product),
-      );
-    }
-
-    requestsWithProducts.sort((a, b) {
-      final aDate =
-          a.request?.updatedDate ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final bDate =
-          b.request?.updatedDate ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return bDate.compareTo(aDate);
-    });
-
-    return requestsWithProducts;
+    return [
+      for (final request in requests)
+        if (listings[request.listingKey] != null)
+          ListingRequest(
+            listing: listings[request.listingKey]!,
+            request: request,
+            variantLabel:
+                request.variantId == null
+                    ? null
+                    : variants[request.variantId]?.label,
+          ),
+    ];
   }
 }
