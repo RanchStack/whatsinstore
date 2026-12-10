@@ -12,24 +12,43 @@ import 'package:whats_in_store_app/brand/splash/splash_timeline.dart';
 /// Which version of the splash plays when. `null` skips the splash.
 /// Reduced-motion users always get [SplashMode.still].
 class SplashPolicy {
-  final SplashMode? firstLaunch;
-  final SplashMode? laterLaunches;
+  /// The first launch ever, and signed-out launches once [repeatAfter] has
+  /// passed since the last time: likely someone new or returning.
+  final SplashMode? intro;
+
+  /// Every other launch.
+  final SplashMode? everyday;
+
+  /// How long before a signed-out launch may play the intro again.
+  final Duration repeatAfter;
 
   const SplashPolicy({
-    this.firstLaunch = SplashMode.full,
-    this.laterLaunches = SplashMode.short,
+    this.intro = SplashMode.full,
+    this.everyday = SplashMode.short,
+    this.repeatAfter = const Duration(days: 30),
   });
+
+  SplashMode? pick({
+    required DateTime? lastIntro,
+    required bool signedIn,
+    required DateTime now,
+  }) {
+    if (lastIntro == null) return intro;
+    if (!signedIn && now.difference(lastIntro) >= repeatAfter) return intro;
+    return everyday;
+  }
 }
 
-/// Remembers whether this device has seen the full splash.
+/// Remembers when this device last played the intro.
 abstract class SplashMemory {
-  Future<bool> hasSeenFull();
-  Future<void> markSeenFull();
+  /// Null if it never has.
+  Future<DateTime?> lastIntro();
+  Future<void> markIntro();
 }
 
-/// Keeps a marker file in the app support directory. If storage isn't
-/// available (e.g. on the web), it reports "seen" so nobody gets the full
-/// version on every launch.
+/// Keeps a marker file in the app support directory; its modified time is
+/// when the intro last played. If storage isn't available (e.g. on the web),
+/// it reports "just now" so nobody gets the intro on every launch.
 class FileSplashMemory implements SplashMemory {
   const FileSplashMemory();
 
@@ -44,15 +63,22 @@ class FileSplashMemory implements SplashMemory {
   }
 
   @override
-  Future<bool> hasSeenFull() async {
+  Future<DateTime?> lastIntro() async {
     final f = await _marker();
-    return f == null || f.existsSync();
+    if (f == null) return DateTime.now();
+    try {
+      return f.existsSync() ? f.lastModifiedSync() : null;
+    } catch (_) {
+      return DateTime.now();
+    }
   }
 
   @override
-  Future<void> markSeenFull() async {
+  Future<void> markIntro() async {
     try {
-      await (await _marker())?.create(recursive: true);
+      final f = await _marker();
+      await f?.create(recursive: true);
+      await f?.setLastModified(DateTime.now());
     } catch (_) {}
   }
 }
@@ -62,6 +88,10 @@ class FileSplashMemory implements SplashMemory {
 /// then fades out. Tapping skips it.
 class SplashGate extends StatefulWidget {
   final Widget child;
+
+  /// Whether someone is signed in at launch. Only read when the app starts,
+  /// so signing in or out later never replays the splash.
+  final bool signedIn;
   final SplashPolicy policy;
   final SplashMemory memory;
   final LogoSpec spec;
@@ -69,6 +99,7 @@ class SplashGate extends StatefulWidget {
   const SplashGate({
     super.key,
     required this.child,
+    required this.signedIn,
     this.policy = const SplashPolicy(),
     this.memory = const FileSplashMemory(),
     this.spec = const LogoSpec(),
@@ -102,16 +133,19 @@ class _SplashGateState extends State<SplashGate> with TickerProviderStateMixin {
   }
 
   Future<void> _start(bool reduceMotion) async {
-    final seen = await widget.memory.hasSeenFull();
+    final signedIn = widget.signedIn;
+    final lastIntro = await widget.memory.lastIntro();
     if (!mounted) return;
     final mode =
         reduceMotion
             ? SplashMode.still
-            : seen
-            ? widget.policy.laterLaunches
-            : widget.policy.firstLaunch;
+            : widget.policy.pick(
+              lastIntro: lastIntro,
+              signedIn: signedIn,
+              now: DateTime.now(),
+            );
     if (mode == null) return _finish(immediately: true);
-    if (mode == SplashMode.full) unawaited(widget.memory.markSeenFull());
+    if (mode == SplashMode.full) unawaited(widget.memory.markIntro());
 
     final controller = AnimationController(
       vsync: this,

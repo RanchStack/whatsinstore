@@ -53,7 +53,11 @@ class MainApp extends StatelessWidget {
       title: 'whatsinstore',
       theme: buildTheme(),
       // The brand splash plays over the app while it loads underneath.
-      builder: (context, child) => SplashGate(child: child!),
+      builder:
+          (context, child) => SplashGate(
+            signedIn: supabase.auth.currentUser != null,
+            child: child!,
+          ),
       initialRoute: "/",
       onGenerateRoute: (settings) {
         MaterialPageRoute? page;

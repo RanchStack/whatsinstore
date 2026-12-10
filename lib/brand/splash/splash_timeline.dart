@@ -64,11 +64,12 @@ class SplashTimeline {
 
 /// Which version of the splash to play.
 enum SplashMode {
-  /// The whole story (about 6.2s). Meant for the first launch.
+  /// The whole story (about 6.2s). Meant for new and returning
+  /// people (see SplashPolicy).
   full,
 
   /// A quick magnifier sweep that finds the bag and becomes the pin, without
-  /// the box (about 1.8s). Meant for later launches.
+  /// the box (about 1.8s). Meant for everyday launches.
   short,
 
   /// The final logo, faded in. For reduced-motion users.
