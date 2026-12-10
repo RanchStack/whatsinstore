@@ -61,7 +61,19 @@ class ProductTile extends StatelessWidget {
                         RequestedBadge(mine: requestedByMe),
                     ],
                   ),
-                  if (detail.isNotEmpty) _OneLine(detail, style: _muted),
+                  if (largeText) ...[
+                    _StoreName(listing),
+                    if (ago != null) _OneLine(ago, style: _muted),
+                  ] else
+                    Row(
+                      children: [
+                        Expanded(child: _StoreName(listing)),
+                        if (ago != null) ...[
+                          const SizedBox(width: 8),
+                          Text(ago, style: _muted),
+                        ],
+                      ],
+                    ),
                   // The price sits at the right, or drops below the stock when
                   // there isn't room.
                   SizedBox(
@@ -78,19 +90,7 @@ class ProductTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (largeText) ...[
-                    _StoreName(listing),
-                    if (ago != null) _OneLine(ago, style: _muted),
-                  ] else
-                    Row(
-                      children: [
-                        Expanded(child: _StoreName(listing)),
-                        if (ago != null) ...[
-                          const SizedBox(width: 8),
-                          Text(ago, style: _muted),
-                        ],
-                      ],
-                    ),
+                  if (detail.isNotEmpty) _OneLine(detail, style: _muted),
                 ],
               ),
             ),
@@ -153,9 +153,9 @@ class ProductGridTile extends StatelessWidget {
                     spacing: 2,
                     children: [
                       _OneLine(listing.name, style: _bold(15)),
+                      _StoreName(listing),
                       if (listing.priceLabel case final price?)
                         _OneLine(price, style: _bold(15)),
-                      _StoreName(listing),
                       if (listing.reportedAt case final at?)
                         _OneLine(timeAgo(at), style: _muted),
                     ],
