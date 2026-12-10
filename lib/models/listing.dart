@@ -7,6 +7,8 @@ import 'package:whats_in_store_app/utils/options.dart';
 DateTime? _date(Object? value) =>
     value == null ? null : DateTime.parse(value as String).toLocal();
 
+String formatPrice(double price) => '\$${price.toStringAsFixed(2)}';
+
 /// One product at one store (a row of `public.product_listings`): what search results,
 /// the home page and the top of the product page show.
 class ProductListing {
@@ -88,7 +90,7 @@ class ProductListing {
   String? get priceLabel {
     final min = minPrice;
     if (min == null) return null;
-    final price = '\$${min.toStringAsFixed(2)}';
+    final price = formatPrice(min);
     return maxPrice != null && maxPrice! > min ? 'from $price' : price;
   }
 

@@ -117,6 +117,29 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(RequestTile), findsOneWidget);
+      expect(find.text('WAITING FOR A CHECK'), findsOneWidget);
+      expect(find.text('ANSWERED'), findsNothing);
+    });
+
+    testWidgets('Answered requests come first', (tester) async {
+      await tester.pumpWidget(
+        appWith([
+          ...requests,
+          ListingRequest(
+            listing: honeyListing(name: 'Sourdough loaf'),
+            request: honeyRequest(
+              status: RequestStatus.answered,
+              answeredAt: DateTime.now(),
+            ),
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('ANSWERED'), lessThan(top('Sourdough loaf')));
+      expect(top('Sourdough loaf'), lessThan(top('WAITING FOR A CHECK')));
+      expect(top('WAITING FOR A CHECK'), lessThan(top('Organic Honey')));
     });
   });
 }

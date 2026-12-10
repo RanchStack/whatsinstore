@@ -13,28 +13,33 @@ import 'package:whats_in_store_app/theme.dart';
   null => (AppColors.surface, AppColors.muted),
 };
 
-/// How much of a product is left at a store, for product cards.
+/// How much is left at a store, for cards.
 class StockPill extends StatelessWidget {
-  final ProductListing listing;
+  final StockLevel? level;
+  final bool inStock;
+  final bool hasReport;
 
-  const StockPill(this.listing, {super.key});
+  /// Across all of a product's variants.
+  StockPill.listing(ProductListing listing, {super.key})
+    : level = listing.topStockLevel,
+      inStock = listing.inStockCount > 0,
+      hasReport = listing.reportedAt != null;
+
+  /// For one size or flavor.
+  StockPill.variant(VariantListing variant, {super.key})
+    : level = variant.stockLevel,
+      inStock = false,
+      hasReport = variant.hasReport;
 
   @override
   Widget build(BuildContext context) {
-    final level = listing.topStockLevel;
     final (label, colors) = switch (level) {
       StockLevel.lots => ('Lots', stockColors(level)),
       StockLevel.some => ('Some', stockColors(level)),
       StockLevel.few => ('Few left', stockColors(level)),
       StockLevel.none => ('Sold out', stockColors(level)),
-      null when listing.inStockCount > 0 => (
-        'In stock',
-        stockColors(StockLevel.some),
-      ),
-      null when listing.reportedAt == null => (
-        'No reports yet',
-        stockColors(null),
-      ),
+      null when inStock => ('In stock', stockColors(StockLevel.some)),
+      null when !hasReport => ('No reports yet', stockColors(null)),
       null => ('Stock unknown', stockColors(null)),
     };
     return Container(

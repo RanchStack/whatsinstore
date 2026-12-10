@@ -63,8 +63,7 @@ class _ProductPageState extends State<ProductPage> {
     List<VariantListing> variants,
     VariantListing? selected,
   ) async {
-    String? variantId;
-    String? variantLabel;
+    VariantListing? variant;
     if (variants.length > 1 && selected != null) {
       final choice = await showDialog<String>(
         context: context,
@@ -85,12 +84,10 @@ class _ProductPageState extends State<ProductPage> {
       );
       if (choice == null) return;
       if (choice == 'one') {
-        variantId = selected.variantId;
-        variantLabel = selected.label;
+        variant = selected;
       }
     } else if (selected != null && !selected.variant.isPlain) {
-      variantId = selected.variantId;
-      variantLabel = selected.label;
+      variant = selected;
     }
 
     if (!mounted) return;
@@ -100,8 +97,7 @@ class _ProductPageState extends State<ProductPage> {
     try {
       final request = await context.read<RequestProvider>().addRequest(
         listing,
-        variantId: variantId,
-        variantLabel: variantLabel,
+        variant: variant,
       );
       products.addRequest(request);
       message = 'Your request for a stock check has been sent.';

@@ -53,12 +53,13 @@ class ListingRequest {
   final ProductListing listing;
   final UpdateRequest request;
 
-  /// The requested variant's label ("1 kg · Creamy"), or null for "any".
-  final String? variantLabel;
+  /// The requested size or flavor with its latest stock report; null when any
+  /// will do.
+  final VariantListing? variant;
 
   const ListingRequest({
     required this.listing,
     required this.request,
-    this.variantLabel,
+    this.variant,
   });
 }
