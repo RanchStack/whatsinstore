@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:whats_in_store_app/brand/wordmark.dart';
 
 /// Brand palette. Text on yellow and green is always [ink]; text on solid rose
 /// is white. Green/rose text on white uses the *Ink shades (WCAG AA).
@@ -33,6 +34,28 @@ class AppColors {
   static const error = roseInk;
 }
 
+/// The type split: Nunito (the theme default) for headings and body text;
+/// Roboto in spaced capitals for taglines and small labels. Pass the text
+/// already in capitals (e.g. `'...'.toUpperCase()`).
+class AppText {
+  /// Spaced capitals in Roboto: taglines, eyebrows, small section labels.
+  static TextStyle caps({double size = 12, Color color = AppColors.muted}) =>
+      TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        letterSpacing: size * 0.08,
+        height: 1.3,
+        color: color,
+      );
+}
+
+OutlineInputBorder _field(Color color, {double width = 1}) =>
+    OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: color, width: width),
+    );
+
 ThemeData buildTheme() {
   const scheme = ColorScheme(
     brightness: Brightness.light,
@@ -63,7 +86,12 @@ ThemeData buildTheme() {
   final rounded = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(12),
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+  // Nunito throughout, the same family as the wordmark.
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    fontFamily: WordmarkStyle.fontFamily,
+  );
 
   return base.copyWith(
     scaffoldBackgroundColor: AppColors.canvas,
@@ -145,11 +173,18 @@ ThemeData buildTheme() {
       labelStyle: const TextStyle(color: AppColors.ink),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
-    inputDecorationTheme: const InputDecorationTheme(
-      floatingLabelStyle: TextStyle(color: AppColors.primary),
-      focusedBorder: UnderlineInputBorder(
-        borderSide: BorderSide(color: AppColors.primary, width: 2),
-      ),
+    // Outlined, rounded fields that match the buttons (12px corners, 48px+).
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.canvas,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      floatingLabelStyle: const TextStyle(color: AppColors.primary),
+      border: _field(AppColors.line),
+      enabledBorder: _field(AppColors.line),
+      focusedBorder: _field(AppColors.primary, width: 2),
+      errorBorder: _field(AppColors.error),
+      focusedErrorBorder: _field(AppColors.error, width: 2),
+      disabledBorder: _field(AppColors.line.withValues(alpha: 0.6)),
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.primary,

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:whats_in_store_app/brand/logo.dart';
+import 'package:whats_in_store_app/brand/splash/brand_splash.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/pages/reset_password_page.dart';
 import 'package:whats_in_store_app/theme.dart';
 
 class SignInPage extends StatefulWidget {
@@ -83,34 +86,15 @@ class _SignInPageState extends State<SignInPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        decoration: const BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.shopping_basket_outlined,
-                          size: 42,
-                          color: AppColors.discovery,
-                        ),
-                      ),
+                    // The primary stacked logo, as the splash ends on it.
+                    const SplashTarget(
+                      child: SizedBox(height: 150, child: BrandLogo()),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 6),
                     Text(
-                      "What's In Store",
+                      'See what’s on the shelf before you go.'.toUpperCase(),
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'See what\'s on the shelf before you go.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(color: AppColors.muted),
+                      style: AppText.caps(),
                     ),
                     const SizedBox(height: 24),
                     Text(
@@ -144,6 +128,7 @@ class _SignInPageState extends State<SignInPage> {
                                   ? 'Enter your email'
                                   : null,
                     ),
+                    const SizedBox(height: 12),
                     TextFormField(
                       key: const ValueKey('password'),
                       controller: _passwordController,
@@ -161,7 +146,28 @@ class _SignInPageState extends State<SignInPage> {
                                   : null,
                       onFieldSubmitted: (_) => _submit(),
                     ),
+                    if (!_isSignUp)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          key: const ValueKey('forgot_password'),
+                          onPressed:
+                              _busy
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) => ResetPasswordPage(
+                                            initialEmail:
+                                                _emailController.text.trim(),
+                                          ),
+                                    ),
+                                  ),
+                          child: const Text('Forgot password?'),
+                        ),
+                      ),
                     if (_isSignUp) ...[
+                      const SizedBox(height: 12),
                       TextFormField(
                         key: const ValueKey('display_name'),
                         controller: _nameController,

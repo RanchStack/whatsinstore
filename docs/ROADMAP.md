@@ -122,6 +122,17 @@ can only post for their store, etc.).
 
 ---
 
+## Before going live
+
+- [ ] **Custom email (SMTP) for Supabase Auth.** Supabase's built-in sender only delivers to
+  project team members, a couple of emails an hour, and locks the email templates. Connect a
+  provider (e.g. Resend's free tier, which needs a domain we own) under Authentication → Emails →
+  SMTP Settings. Then install the reset-code email with `bash supabase/push-reset-email.sh` (or
+  paste `supabase/templates/recovery.html` into the Reset Password template). Until then,
+  "Forgot password?" emails carry only a link, not the 6-digit code the app asks for.
+
+---
+
 ## Free-tier budget
 
 | Service | Free limit | Notes |

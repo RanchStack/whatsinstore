@@ -80,6 +80,27 @@ class UserProfileController {
   }
 
   Future<void> signOut() => supabase.auth.signOut();
+
+  /// Emails a password-reset code to [email]. The Supabase "Reset Password"
+  /// email template must include `{{ .Token }}` (see
+  /// supabase/templates/recovery.html).
+  Future<void> sendPasswordReset(String email) =>
+      supabase.auth.resetPasswordForEmail(email);
+
+  /// Checks the emailed [code], which signs the user in, then sets their new
+  /// password.
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await supabase.auth.verifyOTP(
+      type: OtpType.recovery,
+      email: email,
+      token: code,
+    );
+    await supabase.auth.updateUser(UserAttributes(password: newPassword));
+  }
 }
 
 /// Usernames: 3–30 letters, numbers, underscores or dots (matches the database check).

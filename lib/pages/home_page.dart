@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:whats_in_store_app/brand/brand_palette.dart';
+import 'package:whats_in_store_app/brand/logo.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
@@ -133,7 +135,13 @@ class _HomePageState extends State<HomePage> {
           fontSize: 20,
           fontWeight: FontWeight.w600,
         ),
-        title: const Text("What's In Store"),
+        title: const SizedBox(
+          height: 30,
+          child: BrandLogo(
+            variant: LogoVariant.horizontal,
+            surface: LogoSurface.indigo,
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'Sign out',

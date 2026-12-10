@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/config/env.dart';
+import 'package:whats_in_store_app/brand/splash/brand_splash.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
@@ -49,8 +50,14 @@ class MainApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: "What's In Store",
+      title: 'whatsinstore',
       theme: buildTheme(),
+      // The brand splash plays over the app while it loads underneath.
+      builder:
+          (context, child) => SplashGate(
+            signedIn: supabase.auth.currentUser != null,
+            child: child!,
+          ),
       initialRoute: "/",
       onGenerateRoute: (settings) {
         MaterialPageRoute? page;

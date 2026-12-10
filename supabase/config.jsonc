@@ -282,13 +282,15 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Email templates. The reset email carries a 6-digit code ({{ .Token }})
+      // that the app's Reset password page asks for. Mirror this in the hosted
+      // project: Dashboard > Authentication > Emails > Reset Password.
+      "template": {
+        "recovery": {
+          "subject": "Your whatsinstore password reset code",
+          "content_path": "./supabase/templates/recovery.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
