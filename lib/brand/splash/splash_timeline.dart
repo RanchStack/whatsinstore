@@ -28,7 +28,7 @@ class SplashTimeline {
   /// The short version: one quick sweep, the period pops straight into the
   /// bag (no box: reveal and open take no time), then lift, pin and glide.
   static const quick = SplashTimeline([
-    0.05, 0.6, 0.1, 0, 0, 0.2, 0.35, 0.25, 0.25, //
+    0.1, 0.85, 0.2, 0, 0, 0.4, 0.45, 0.45, 0.45, //
   ]);
 
   /// Whether the bag arrives in a box or straight from the period.
@@ -69,7 +69,7 @@ enum SplashMode {
   full,
 
   /// A quick magnifier sweep that finds the bag and becomes the pin, without
-  /// the box (about 1.8s). Meant for everyday launches.
+  /// the box (about 2.9s). Meant for everyday launches.
   short,
 
   /// The final logo, faded in. For reduced-motion users.
