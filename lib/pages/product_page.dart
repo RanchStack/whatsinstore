@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/request_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
-import 'package:whats_in_store_app/models/stock_level.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/history_page.dart';
 import 'package:whats_in_store_app/pages/stock_update_page.dart';
@@ -11,6 +10,7 @@ import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/dates.dart';
+import 'package:whats_in_store_app/widgets/stock_pill.dart';
 import 'package:whats_in_store_app/widgets/product_image.dart';
 import 'package:whats_in_store_app/widgets/variant_chips.dart';
 
@@ -330,18 +330,10 @@ class _VariantStock extends StatelessWidget {
 
   const _VariantStock(this.variant);
 
-  static (Color, Color) _levelColors(StockLevel? level) => switch (level) {
-    StockLevel.lots => (AppColors.availability, AppColors.ink),
-    StockLevel.some => (AppColors.availabilityWash, AppColors.availabilityInk),
-    StockLevel.few => (AppColors.roseWash, AppColors.roseInk),
-    StockLevel.none => (AppColors.rose, Colors.white),
-    null => (AppColors.surface, AppColors.muted),
-  };
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final (bg, fg) = _levelColors(variant.stockLevel);
+    final (bg, fg) = stockColors(variant.stockLevel);
     final muted = textTheme.bodySmall?.copyWith(color: AppColors.muted);
 
     return Card(

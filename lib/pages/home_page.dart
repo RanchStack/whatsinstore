@@ -130,11 +130,6 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         shape: const Border(),
-        titleTextStyle: const TextStyle(
-          color: Colors.white,
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-        ),
         title: const SizedBox(
           height: 30,
           child: BrandLogo(

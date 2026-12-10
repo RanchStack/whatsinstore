@@ -15,9 +15,15 @@ ProductListing honeyListing({
   int variantCount = 1,
   bool claimed = false,
   DateTime? lastUpdated,
+  String name = 'Organic Honey',
+  StockLevel? stock = StockLevel.some,
+  int inStockCount = 1,
+  double? minPrice = 6.98,
+  double? maxPrice = 6.98,
+  bool reported = true,
 }) => ProductListing(
   productId: testProductId,
-  name: 'Organic Honey',
+  name: name,
   brand: "B's Honey",
   createdBy: otherUserId,
   storeId: testStoreId,
@@ -27,6 +33,14 @@ ProductListing honeyListing({
   variantCount: variantCount,
   lastUpdated: lastUpdated ?? DateTime.now().subtract(const Duration(days: 7)),
   openRequests: openRequests,
+  topStockLevel: stock,
+  inStockCount: inStockCount,
+  minPrice: minPrice,
+  maxPrice: maxPrice,
+  reportedAt:
+      reported
+          ? lastUpdated ?? DateTime.now().subtract(const Duration(days: 7))
+          : null,
 );
 
 VariantListing variantListing({

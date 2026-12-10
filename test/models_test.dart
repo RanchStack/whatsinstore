@@ -223,6 +223,11 @@ void main() {
       timeAgo(now.subtract(const Duration(days: 1)), now: now),
       '1 day ago',
     );
-    expect(timeAgo(DateTime(2026, 11, 1), now: now), '2026-11-01');
+    String daysAgo(int days) =>
+        timeAgo(now.subtract(Duration(days: days)), now: now);
+    expect(daysAgo(13), '13 days ago');
+    expect(daysAgo(14), '2 weeks ago');
+    expect(daysAgo(59), '8 weeks ago');
+    expect(timeAgo(DateTime(2026, 8, 1), now: now), '2026-08-01');
   });
 }
