@@ -96,8 +96,8 @@ void main() {
 
     testWidgets('choosing a city', (tester) async {
       final provider = await open(tester, FakeLocator());
-      // No Supabase in tests: the sheet offers to retry loading cities.
-      expect(find.text("Couldn't load cities."), findsOneWidget);
+      // No Supabase in tests: no quick picks, but the city search is there.
+      expect(find.byKey(const ValueKey('city_search')), findsOneWidget);
       await tester.tap(find.text('Anywhere').last);
       await tester.pumpAndSettle();
       expect(provider.mode, LocationMode.anywhere);

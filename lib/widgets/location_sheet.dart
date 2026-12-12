@@ -5,6 +5,7 @@ import 'package:whats_in_store_app/models/city.dart';
 import 'package:whats_in_store_app/providers/location_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/geo.dart';
+import 'package:whats_in_store_app/utils/place_directory.dart';
 
 /// Lets the person choose where to search: their location (and how far), a
 /// city, or anywhere.
@@ -38,17 +39,33 @@ class LocationChip extends StatelessWidget {
 }
 
 class LocationSheet extends StatefulWidget {
-  /// Given in tests; otherwise loaded from the stores.
+  /// Cities with stores, as quick picks; given in tests, otherwise loaded.
   final List<City>? cities;
 
-  const LocationSheet({this.cities, super.key});
+  /// Every place to search; given in tests, otherwise the bundled list.
+  final PlaceDirectory? directory;
+
+  const LocationSheet({this.cities, this.directory, super.key});
 
   @override
   State<LocationSheet> createState() => _LocationSheetState();
 }
 
 class _LocationSheetState extends State<LocationSheet> {
-  late Future<List<City>> _cities = _loadCities();
+  late final Future<List<City>> _cities = _loadCities();
+  late final Future<PlaceDirectory> _directory =
+      widget.directory != null
+          ? Future.value(widget.directory)
+          : PlaceDirectory.load();
+  final _cityQuery = TextEditingController();
+
+  @override
+  void dispose() {
+    _cityQuery.dispose();
+    super.dispose();
+  }
+
+  void _clearQuery() => setState(_cityQuery.clear);
 
   Future<List<City>> _loadCities() =>
       widget.cities != null
@@ -99,49 +116,34 @@ class _LocationSheetState extends State<LocationSheet> {
               _Problem(problem, onOpenSettings: location.openSettings),
             if (device && location.point != null) _HowFar(location),
             const SizedBox(height: 20),
-            Text('Or choose a city', style: text.titleSmall),
-            const SizedBox(height: 6),
-            FutureBuilder(
-              future: _cities,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return Row(
-                    children: [
-                      const Expanded(child: Text("Couldn't load cities.")),
-                      TextButton(
-                        onPressed:
-                            () => setState(() => _cities = _loadCities()),
-                        child: const Text('Try again'),
-                      ),
-                    ],
-                  );
-                }
-                final cities = snap.data;
-                if (cities == null) {
-                  return const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                return Column(
-                  children: [
-                    for (final city in cities)
-                      _Choice(
-                        icon: Icons.location_city_outlined,
-                        title: city.name,
-                        subtitle:
-                            '${city.storeCount} ${city.storeCount == 1 ? 'store' : 'stores'}',
-                        selected:
-                            location.mode == LocationMode.city &&
-                            location.cityName == city.name,
-                        // Stays open so they can pick how far around it.
-                        onTap: () => location.useCity(city),
-                      ),
-                    if (location.mode == LocationMode.city) _HowFar(location),
-                  ],
-                );
-              },
+            Text('Or choose a city or town', style: text.titleSmall),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('city_search'),
+              controller: _cityQuery,
+              textInputAction: TextInputAction.search,
+              textCapitalization: TextCapitalization.words,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Start typing a city or town',
+                prefixIcon: const Icon(Icons.search),
+                isDense: true,
+                suffixIcon:
+                    _cityQuery.text.isEmpty
+                        ? null
+                        : IconButton(
+                          tooltip: 'Clear',
+                          icon: const Icon(Icons.close, size: 20),
+                          onPressed: _clearQuery,
+                        ),
+              ),
             ),
+            const SizedBox(height: 6),
+            if (_cityQuery.text.trim().isEmpty)
+              _storeCities(location)
+            else
+              _matches(location),
+            if (location.mode == LocationMode.city) _HowFar(location),
             const SizedBox(height: 8),
             _Choice(
               icon: Icons.public,
@@ -157,10 +159,100 @@ class _LocationSheetState extends State<LocationSheet> {
   }
 }
 
+extension on _LocationSheetState {
+  bool _isChosen(LocationProvider location, City city) =>
+      location.mode == LocationMode.city &&
+      location.cityName == city.name &&
+      (location.point == null || location.point!.kmTo(city.centre) < 5);
+
+  /// Before typing: the cities the app has stores in.
+  Widget _storeCities(LocationProvider location) => FutureBuilder(
+    future: _cities,
+    builder: (context, snap) {
+      final cities = snap.data;
+      if (cities == null || cities.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 2),
+            child: Text(
+              'CITIES WITH STORES',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppColors.muted,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+          for (final city in cities)
+            _Choice(
+              icon: Icons.location_city_outlined,
+              title: city.label,
+              subtitle:
+                  '${city.storeCount} ${city.storeCount == 1 ? 'store' : 'stores'}',
+              selected: _isChosen(location, city),
+              // Stays open so they can pick how far around it.
+              onTap: () => location.useCity(city),
+            ),
+        ],
+      );
+    },
+  );
+
+  /// While typing: matching places, as they type.
+  Widget _matches(LocationProvider location) => FutureBuilder(
+    future: _directory,
+    builder: (context, snap) {
+      final directory = snap.data;
+      if (snap.hasError) {
+        return const Padding(
+          padding: EdgeInsets.all(8),
+          child: Text("Couldn't load the list of places."),
+        );
+      }
+      if (directory == null) return const LinearProgressIndicator();
+      final matches = directory.search(_cityQuery.text);
+      if (matches.isEmpty) {
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            'No Canadian city or town matches "${_cityQuery.text.trim()}".',
+            style: const TextStyle(color: AppColors.muted),
+          ),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final city in matches)
+            _Choice(
+              icon: Icons.place_outlined,
+              title: city.label,
+              subtitle: null,
+              selected: _isChosen(location, city),
+              onTap: () {
+                FocusScope.of(context).unfocus();
+                _clearQuery();
+                location.useCity(city);
+              },
+            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, 4, 0),
+            child: Text(
+              'Places from GeoNames (CC BY 4.0)',
+              style: TextStyle(fontSize: 11, color: AppColors.muted),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 class _Choice extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -179,7 +271,7 @@ class _Choice extends StatelessWidget {
     tileColor: selected ? AppColors.primaryWash : null,
     leading: Icon(icon, color: AppColors.primary),
     title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-    subtitle: Text(subtitle),
+    subtitle: subtitle == null ? null : Text(subtitle!),
     trailing:
         selected ? const Icon(Icons.check, color: AppColors.primary) : null,
     onTap: onTap,
