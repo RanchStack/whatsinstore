@@ -136,14 +136,58 @@ void main() {
       expect(find.bySemanticsLabel('2 requests near Edmonton'), findsOneWidget);
     });
 
-    testWidgets('lists answered checks before waiting ones', (tester) async {
+    testWidgets('shows the 3 latest checks, newest activity first', (
+      tester,
+    ) async {
+      // Open checks were asked [hoursAgo]; answered ones were asked long
+      // before and answered [hoursAgo].
+      UpdateRequest req(String id, {required int hoursAgo, bool done = false}) {
+        final at = DateTime.now().subtract(Duration(hours: hoursAgo));
+        return honeyRequest(
+          id: id,
+          createdAt: done ? at.subtract(const Duration(days: 2)) : at,
+          status: done ? RequestStatus.answered : RequestStatus.open,
+          answeredAt: done ? at : null,
+        );
+      }
+
+      ListingRequest item(String name, UpdateRequest r) =>
+          ListingRequest(listing: honeyListing(name: name), request: r);
+      await tester.pumpWidget(
+        appWith([
+          item('Oldest', req('1', hoursAgo: 40)),
+          item('Answered just now', req('2', hoursAgo: 1, done: true)),
+          item('Asked recently', req('3', hoursAgo: 0)),
+          item('Middle', req('4', hoursAgo: 10)),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('YOUR LATEST CHECKS'), findsOneWidget);
+      expect(find.byType(RequestTile), findsNWidgets(3));
+      expect(find.text('Oldest'), findsNothing);
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Asked recently'), lessThan(top('Answered just now')));
+      expect(top('Answered just now'), lessThan(top('Middle')));
+
+      await tester.tap(find.text('See all 4'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your stock checks'), findsOneWidget);
+      expect(find.text('Oldest'), findsOneWidget);
+      expect(find.text('ANSWERED THIS WEEK'), findsOneWidget);
+      expect(find.text('WAITING FOR A CHECK'), findsOneWidget);
+    });
+
+    testWidgets('the Requests tab shows how many are waiting', (tester) async {
       await tester.pumpWidget(appWith([open, answered]));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Requests, 1 waiting'), findsOneWidget);
+      await tester.tap(find.text('Requests'));
       await tester.pumpAndSettle();
       expect(find.byType(RequestTile), findsNWidgets(2));
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('YOUR ANSWERED CHECKS'), lessThan(top('Sourdough loaf')));
-      expect(top('Sourdough loaf'), lessThan(top('YOUR CHECKS WAITING')));
-      expect(top('YOUR CHECKS WAITING'), lessThan(top('Organic Honey')));
+      expect(top('ANSWERED THIS WEEK'), lessThan(top('Sourdough loaf')));
+      expect(top('Sourdough loaf'), lessThan(top('WAITING FOR A CHECK')));
+      expect(top('WAITING FOR A CHECK'), lessThan(top('Organic Honey')));
     });
 
     testWidgets('says how to ask when there are no checks', (tester) async {

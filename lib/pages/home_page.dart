@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/brand/logo.dart';
-import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/profile_page.dart';
 import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/providers/location_provider.dart';
@@ -11,7 +10,7 @@ import 'package:whats_in_store_app/utils/geo.dart';
 import 'package:whats_in_store_app/widgets/location_sheet.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
-import 'package:whats_in_store_app/widgets/request_tile.dart';
+import 'package:whats_in_store_app/widgets/request_list.dart';
 
 /// The Home tab: a greeting, how the person's stock checks stand, and the
 /// checks themselves (answered first).
@@ -22,32 +21,32 @@ class HomePage extends StatelessWidget {
   /// Opens Browse with this search (the "near you" counts).
   final ValueChanged<ProductQuery>? onBrowse;
 
-  const HomePage({this.onOpenProfile, this.onBrowse, super.key});
+  /// Opens the Requests tab ("See all").
+  final VoidCallback? onOpenRequests;
+
+  /// How many of the person's latest stock checks Home shows.
+  static const latestCount = 3;
+
+  const HomePage({
+    this.onOpenProfile,
+    this.onBrowse,
+    this.onOpenRequests,
+    super.key,
+  });
 
   static const routeName = 'home';
-
-  Future<void> _refresh(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final userId = context.read<UserProvider>().userId;
-    try {
-      if (userId != null) {
-        await context.read<RequestProvider>().refresh(userId);
-      }
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("Couldn't refresh your requests.")),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final name = context.watch<UserProvider>().username;
     final requests = context.watch<RequestProvider>().userRequests;
+    final latest = [...requests]..sort(
+      (a, b) => lastActivity(b.request).compareTo(lastActivity(a.request)),
+    );
 
     return Scaffold(
       body: RefreshIndicator(
-        onRefresh: () => _refresh(context),
+        onRefresh: () => refreshMyRequests(context),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.zero,
@@ -58,25 +57,22 @@ class HomePage extends StatelessWidget {
               onBrowse: onBrowse,
             ),
             if (requests.isEmpty)
-              const _NoRequests()
+              const NoRequests()
             else
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ..._group(
-                      context,
-                      'Your answered checks',
-                      requests,
-                      (r) => r.isAnswered,
+                    SectionLabel(
+                      'Your latest checks',
+                      action:
+                          requests.length > latestCount
+                              ? 'See all ${requests.length}'
+                              : 'See all',
+                      onAction: onOpenRequests,
                     ),
-                    ..._group(
-                      context,
-                      'Your checks waiting',
-                      requests,
-                      (r) => r.isOpen,
-                    ),
+                    ...requestCards(context, latest.take(latestCount)),
                   ],
                 ),
               ),
@@ -84,38 +80,6 @@ class HomePage extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// A labelled group of requests, or nothing if there are none.
-  List<Widget> _group(
-    BuildContext context,
-    String label,
-    List<ListingRequest> requests,
-    bool Function(UpdateRequest) belongs,
-  ) {
-    final items = [
-      for (final r in requests)
-        if (belongs(r.request)) r,
-    ];
-    if (items.isEmpty) return const [];
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-        child: Text(label.toUpperCase(), style: AppText.caps()),
-      ),
-      for (final item in items)
-        Padding(
-          key: ValueKey(item.request.id),
-          padding: const EdgeInsets.only(bottom: 10),
-          child: RequestTile(
-            item: item,
-            onRequestDeleted:
-                () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Request cancelled')),
-                ),
-          ),
-        ),
-    ];
   }
 }
 
@@ -351,32 +315,6 @@ class _Tile extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
-}
-
-class _NoRequests extends StatelessWidget {
-  const _NoRequests();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
-    child: Column(
-      spacing: 8,
-      children: [
-        const Icon(Icons.query_stats, size: 48, color: AppColors.primary),
-        const Text(
-          'No stock checks yet',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        Text(
-          "Ask from any product page and you'll see the answers here.",
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: AppColors.muted),
-        ),
-      ],
     ),
   );
 }

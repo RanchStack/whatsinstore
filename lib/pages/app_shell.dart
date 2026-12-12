@@ -5,13 +5,14 @@ import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
 import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/pages/profile_page.dart';
+import 'package:whats_in_store_app/pages/requests_page.dart';
 import 'package:whats_in_store_app/pages/search_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 
-enum AppTab { home, browse, profile }
+enum AppTab { home, browse, requests, profile }
 
 /// The signed-in app: Home, Browse and Profile tabs, with a button in the
 /// middle of the bar for adding a product. Loads the person's profile and
@@ -83,7 +84,9 @@ class _AppShellState extends State<AppShell> {
     AppTab.home => HomePage(
       onOpenProfile: () => _open(AppTab.profile),
       onBrowse: _openBrowse,
+      onOpenRequests: () => _open(AppTab.requests),
     ),
+    AppTab.requests => const RequestsPage(),
     AppTab.browse => SearchPage(showAddButton: false, requests: _browse),
     AppTab.profile => const ProfilePage(),
   };
@@ -126,13 +129,21 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
-    // The bar's slots: Home, Browse, Add (an action, not a tab), Profile.
+    // The bar's slots: Home, Browse, Add (an action, not a tab), Requests,
+    // Profile.
     const addSlot = 2;
     final selected = switch (_tab) {
       AppTab.home => 0,
       AppTab.browse => 1,
-      AppTab.profile => 3,
+      AppTab.requests => 3,
+      AppTab.profile => 4,
     };
+    final waiting =
+        context
+            .watch<RequestProvider>()
+            .userRequests
+            .where((r) => r.request.isOpen)
+            .length;
 
     // Back on another tab returns to Home before leaving the app.
     return PopScope(
@@ -159,6 +170,7 @@ class _AppShellState extends State<AppShell> {
                   0 => _open(AppTab.home),
                   1 => _open(AppTab.browse),
                   addSlot => _addProduct(),
+                  3 => _open(AppTab.requests),
                   _ => _open(AppTab.profile),
                 },
             destinations: [
@@ -185,6 +197,17 @@ class _AppShellState extends State<AppShell> {
                   child: const Icon(Icons.add_rounded, color: AppColors.ink),
                 ),
                 label: 'Add',
+              ),
+              NavigationDestination(
+                tooltip:
+                    waiting == 0 ? 'Requests' : 'Requests, $waiting waiting',
+                icon: Badge(
+                  isLabelVisible: waiting > 0,
+                  backgroundColor: AppColors.primary,
+                  label: Text('$waiting'),
+                  child: const Icon(Icons.query_stats),
+                ),
+                label: 'Requests',
               ),
               const NavigationDestination(
                 icon: Icon(Icons.person_outline_rounded),
