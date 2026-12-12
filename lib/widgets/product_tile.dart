@@ -61,7 +61,19 @@ class ProductTile extends StatelessWidget {
                     stock: StockPill.listing(listing),
                     price: listing.priceLabel,
                   ),
-                  if (detail.isNotEmpty) OneLine(detail, style: cardMuted),
+                  // With the distance up top, the report time moves down here.
+                  if (detail.isNotEmpty ||
+                      (distanceKm != null && listing.reportedAt != null))
+                    SplitLine(
+                      left: OneLine(detail, style: cardMuted),
+                      right:
+                          distanceKm != null && listing.reportedAt != null
+                              ? Text(
+                                timeAgo(listing.reportedAt!),
+                                style: cardMuted,
+                              )
+                              : null,
+                    ),
                 ],
               ),
             ),
@@ -132,11 +144,22 @@ class ProductGridTile extends StatelessWidget {
                     spacing: 2,
                     children: [
                       OneLine(listing.name, style: cardBold(15)),
-                      StoreName(listing, distanceKm: distanceKm),
+                      StoreName(listing),
                       if (listing.priceLabel case final price?)
                         OneLine(price, style: cardBold(15)),
-                      if (listing.reportedAt case final at?)
-                        OneLine(timeAgo(at), style: cardMuted),
+                      if (distanceKm != null || listing.reportedAt != null)
+                        Row(
+                          children: [
+                            if (distanceKm case final km?) Distance(km),
+                            if (distanceKm != null &&
+                                listing.reportedAt != null)
+                              const Text(' · ', style: cardMuted),
+                            if (listing.reportedAt case final at?)
+                              Flexible(
+                                child: OneLine(timeAgo(at), style: cardMuted),
+                              ),
+                          ],
+                        ),
                     ],
                   ),
                 ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
@@ -48,6 +50,7 @@ class _AppShellState extends State<AppShell> {
     final userProvider = context.read<UserProvider>();
     final requestProvider = context.read<RequestProvider>();
     try {
+      unawaited(requestProvider.loadSeen());
       await userProvider.setProfile();
       await requestProvider.fetchUserRequests(userProvider.userId!);
     } catch (e) {
@@ -67,7 +70,15 @@ class _AppShellState extends State<AppShell> {
     _open(AppTab.browse);
   }
 
-  void _open(AppTab tab) => setState(() {
+  void _open(AppTab tab) {
+    if (tab == AppTab.requests || _tab == AppTab.requests) {
+      // Looking at the list (or leaving it) counts as seeing the answers.
+      context.read<RequestProvider>().markSeen();
+    }
+    _show(tab);
+  }
+
+  void _show(AppTab tab) => setState(() {
     _tab = tab;
     _opened.add(tab);
   });
@@ -138,12 +149,7 @@ class _AppShellState extends State<AppShell> {
       AppTab.requests => 3,
       AppTab.profile => 4,
     };
-    final waiting =
-        context
-            .watch<RequestProvider>()
-            .userRequests
-            .where((r) => r.request.isOpen)
-            .length;
+    final answers = context.watch<RequestProvider>().unseenAnswers;
 
     // Back on another tab returns to Home before leaving the app.
     return PopScope(
@@ -200,11 +206,14 @@ class _AppShellState extends State<AppShell> {
               ),
               NavigationDestination(
                 tooltip:
-                    waiting == 0 ? 'Requests' : 'Requests, $waiting waiting',
+                    answers == 0
+                        ? 'Requests'
+                        : 'Requests, $answers new ${answers == 1 ? 'answer' : 'answers'}',
                 icon: Badge(
-                  isLabelVisible: waiting > 0,
-                  backgroundColor: AppColors.primary,
-                  label: Text('$waiting'),
+                  isLabelVisible: answers > 0,
+                  backgroundColor: AppColors.availability,
+                  textColor: AppColors.ink,
+                  label: Text('$answers'),
                   child: const Icon(Icons.query_stats),
                 ),
                 label: 'Requests',

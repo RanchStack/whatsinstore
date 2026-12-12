@@ -106,13 +106,17 @@ void main() {
 
   testWidgets('filters and sorting combine with the search', (tester) async {
     await open(tester);
-    await tester.ensureVisible(find.text('In stock'));
-    await tester.tap(find.text('In stock'));
+    await tester.ensureVisible(find.byKey(const ValueKey('filters')));
+    await tester.tap(find.byKey(const ValueKey('filters')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Requested'));
-    await tester.tap(find.text('Requested'));
+    await tester.tap(find.text('In stock').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Newest first'));
+    await tester.tap(find.text('Requested').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show results'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filters · 2'), findsOneWidget);
+
     await tester.tap(find.text('Newest first'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Most requested'));
@@ -122,6 +126,13 @@ void main() {
       (last.inStockOnly, last.requestedOnly, last.sort),
       (true, true, SearchSort.mostRequested),
     );
+
+    // Each chosen filter shows under the bar and can be removed there.
+    await tester.tap(find.byTooltip('Remove In stock'));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.inStockOnly, isFalse);
+    expect(provider.searches.last.requestedOnly, isTrue);
+    expect(find.text('Filters · 1'), findsOneWidget);
   });
 
   testWidgets('switches to a grid and remembers it', (tester) async {
@@ -176,7 +187,7 @@ void main() {
 
     expect(provider.searches.last.area, const Area(whyteAve, 10));
     expect(find.text('Within 10 km'), findsOneWidget);
-    expect(find.textContaining('150 m'), findsOneWidget);
+    expect(find.text('150 m'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Newest first'));
     await tester.tap(find.text('Newest first'));
@@ -255,14 +266,18 @@ void main() {
     requests.value = const ProductQuery(reportedWithin: Duration(days: 1));
     await tester.pumpAndSettle();
     expect(provider.searches.last.reportedWithin, const Duration(days: 1));
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Reported today'), findsOneWidget);
   });
 
   testWidgets('offers a way out when nothing matches', (tester) async {
     await open(tester);
     provider.found = [];
-    await tester.ensureVisible(find.text('In stock'));
-    await tester.tap(find.text('In stock'));
+    await tester.ensureVisible(find.byKey(const ValueKey('filters')));
+    await tester.tap(find.byKey(const ValueKey('filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In stock').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show results'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing matches that yet'), findsOneWidget);
     await tester.tap(find.text('Clear search and filters'));

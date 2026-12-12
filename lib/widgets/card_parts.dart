@@ -55,10 +55,7 @@ class TappableCard extends StatelessWidget {
 class StoreName extends StatelessWidget {
   final ProductListing listing;
 
-  /// How far away the store is, shown after its name.
-  final double? distanceKm;
-
-  const StoreName(this.listing, {this.distanceKm, super.key});
+  const StoreName(this.listing, {super.key});
 
   @override
   Widget build(BuildContext context) => Row(
@@ -73,13 +70,12 @@ class StoreName extends StatelessWidget {
           semanticLabel: 'Claimed by the store',
         ),
       ],
-      if (distanceKm case final km?)
-        Flexible(child: OneLine(' · ${formatDistance(km)}', style: cardMuted)),
     ],
   );
 }
 
-/// The store, and how long ago its stock was last reported.
+/// The store, with how far away it is at the right when that's known, else
+/// how long ago its stock was last reported.
 class StoreLine extends StatelessWidget {
   final ProductListing listing;
   final DateTime? reportedAt;
@@ -94,11 +90,36 @@ class StoreLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SplitLine(
-    left: StoreName(listing, distanceKm: distanceKm),
+    left: StoreName(listing),
     right:
-        reportedAt == null
+        distanceKm != null
+            ? Distance(distanceKm!)
+            : reportedAt == null
             ? null
             : Text(timeAgo(reportedAt!), style: cardMuted),
+  );
+}
+
+/// "8.9 km" with a pin.
+class Distance extends StatelessWidget {
+  final double km;
+
+  const Distance(this.km, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 2,
+    children: [
+      const Icon(Icons.location_on, size: 15, color: AppColors.primary),
+      Text(
+        formatDistance(km),
+        style: cardMuted.copyWith(
+          color: AppColors.ink,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
   );
 }
 

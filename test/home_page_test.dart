@@ -177,10 +177,15 @@ void main() {
       expect(find.text('WAITING FOR A CHECK'), findsOneWidget);
     });
 
-    testWidgets('the Requests tab shows how many are waiting', (tester) async {
+    testWidgets('a green badge shows new answers until they are seen', (
+      tester,
+    ) async {
       await tester.pumpWidget(appWith([open, answered]));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Requests, 1 waiting'), findsOneWidget);
+      expect(find.byTooltip('Requests, 1 new answer'), findsOneWidget);
+      final badge = tester.widget<Badge>(find.byType(Badge));
+      expect(badge.backgroundColor, AppColors.availability);
+
       await tester.tap(find.text('Requests'));
       await tester.pumpAndSettle();
       expect(find.byType(RequestTile), findsNWidgets(2));
@@ -188,6 +193,14 @@ void main() {
       expect(top('ANSWERED THIS WEEK'), lessThan(top('Sourdough loaf')));
       expect(top('Sourdough loaf'), lessThan(top('WAITING FOR A CHECK')));
       expect(top('WAITING FOR A CHECK'), lessThan(top('Organic Honey')));
+      expect(find.byTooltip('Requests'), findsOneWidget, reason: 'seen');
+    });
+
+    testWidgets('waiting requests alone show no badge', (tester) async {
+      await tester.pumpWidget(appWith([open]));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Requests'), findsOneWidget);
+      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
     });
 
     testWidgets('says how to ask when there are no checks', (tester) async {

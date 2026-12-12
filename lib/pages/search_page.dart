@@ -204,48 +204,186 @@ class _SearchPageState extends State<SearchPage> {
     ),
   );
 
-  Widget _filters() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: _gap),
-    child: Row(
-      spacing: 8,
-      children: [
-        const LocationChip(),
-        PopupMenuButton<SearchSort>(
-          tooltip: 'Sort',
-          initialValue: _query.sort,
-          onSelected: (sort) => _search(_query.copyWith(sort: sort)),
-          itemBuilder:
-              (_) => [
-                for (final sort in SearchSort.values)
-                  if (sort != SearchSort.nearest || _location.area != null)
-                    PopupMenuItem(value: sort, child: Text(sort.label)),
+  /// The on/off filters, for the Filters sheet and the chips under the bar.
+  List<_Filter> get _active => [
+    if (_query.inStockOnly)
+      _Filter('In stock', () => _query.copyWith(inStockOnly: false)),
+    if (_query.requestedOnly)
+      _Filter('Requested', () => _query.copyWith(requestedOnly: false)),
+    if (_query.reportedWithin != null)
+      _Filter(
+        'Reported today',
+        () => _query.copyWith(reportedWithin: () => null),
+      ),
+  ];
+
+  Widget _filters() {
+    final active = _active;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _gap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Three chips that fit on a phone; they scroll if text is large.
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                const LocationChip(),
+                PopupMenuButton<SearchSort>(
+                  tooltip: 'Sort',
+                  initialValue: _query.sort,
+                  onSelected: (sort) => _search(_query.copyWith(sort: sort)),
+                  itemBuilder:
+                      (_) => [
+                        for (final sort in SearchSort.values)
+                          if (sort != SearchSort.nearest ||
+                              _location.area != null)
+                            PopupMenuItem(value: sort, child: Text(sort.label)),
+                      ],
+                  child: Chip(
+                    avatar: const Icon(Icons.swap_vert, color: AppColors.ink),
+                    label: Text(_query.sort.label),
+                  ),
+                ),
+                ActionChip(
+                  key: const ValueKey('filters'),
+                  avatar: const Icon(Icons.tune, color: AppColors.ink),
+                  label: Text(
+                    active.isEmpty ? 'Filters' : 'Filters · ${active.length}',
+                  ),
+                  backgroundColor:
+                      active.isEmpty ? null : AppColors.primaryWash,
+                  onPressed: _openFilters,
+                ),
               ],
-          child: Chip(
-            avatar: const Icon(Icons.swap_vert, color: AppColors.ink),
-            label: Text(_query.sort.label),
+            ),
           ),
+          if (active.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final filter in active)
+                    InputChip(
+                      label: Text(filter.label),
+                      visualDensity: VisualDensity.compact,
+                      deleteButtonTooltipMessage: 'Remove ${filter.label}',
+                      onDeleted: () => _search(filter.without()),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _openFilters() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: AppColors.canvas,
+    builder:
+        (sheetContext) => StatefulBuilder(
+          builder: (sheetContext, setSheet) {
+            void set(ProductQuery query) {
+              _search(query);
+              setSheet(() {});
+            }
+
+            final location = sheetContext.watch<LocationProvider>();
+            final text = Theme.of(sheetContext).textTheme;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Filters', style: text.titleLarge),
+                    const SizedBox(height: 14),
+                    Text('Show only', style: text.titleSmall),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilterChip(
+                          label: const Text('In stock'),
+                          selected: _query.inStockOnly,
+                          onSelected:
+                              (on) => set(_query.copyWith(inStockOnly: on)),
+                        ),
+                        FilterChip(
+                          label: const Text('Requested'),
+                          selected: _query.requestedOnly,
+                          onSelected:
+                              (on) => set(_query.copyWith(requestedOnly: on)),
+                        ),
+                        FilterChip(
+                          label: const Text('Reported today'),
+                          selected: _query.reportedWithin != null,
+                          onSelected:
+                              (on) => set(
+                                _query.copyWith(
+                                  reportedWithin:
+                                      () => on ? const Duration(days: 1) : null,
+                                ),
+                              ),
+                        ),
+                      ],
+                    ),
+                    if (location.mode == LocationMode.device &&
+                        location.point != null) ...[
+                      const SizedBox(height: 18),
+                      Text('Distance', style: text.titleSmall),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final km in LocationProvider.radiusChoices)
+                            ChoiceChip(
+                              label: Text('Within ${formatDistance(km)}'),
+                              selected: location.radiusKm == km,
+                              onSelected: (_) => location.setRadius(km),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    // Side by side, or stacked when the text is large.
+                    OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      spacing: 8,
+                      children: [
+                        if (_active.isNotEmpty)
+                          TextButton(
+                            onPressed:
+                                () => set(
+                                  ProductQuery(
+                                    term: _query.term,
+                                    sort: _query.sort,
+                                  ),
+                                ),
+                            child: const Text('Clear all'),
+                          ),
+                        ElevatedButton(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          child: const Text('Show results'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
-        if (_query.reportedWithin != null)
-          InputChip(
-            label: const Text('Today'),
-            selected: true,
-            onDeleted:
-                () => _search(_query.copyWith(reportedWithin: () => null)),
-          ),
-        FilterChip(
-          label: const Text('In stock'),
-          selected: _query.inStockOnly,
-          onSelected: (on) => _search(_query.copyWith(inStockOnly: on)),
-        ),
-        FilterChip(
-          avatar: const Icon(Icons.query_stats, color: AppColors.ink),
-          label: const Text('Requested'),
-          selected: _query.requestedOnly,
-          onSelected: (on) => _search(_query.copyWith(requestedOnly: on)),
-        ),
-      ],
-    ),
   );
 
   Widget _body(
@@ -429,4 +567,12 @@ class _Results extends StatelessWidget {
           );
         },
       );
+}
+
+/// An on/off filter that's switched on, and the search without it.
+class _Filter {
+  final String label;
+  final ProductQuery Function() without;
+
+  const _Filter(this.label, this.without);
 }

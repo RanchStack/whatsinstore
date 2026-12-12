@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:whats_in_store_app/controllers/request_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
@@ -9,6 +10,40 @@ class RequestProvider extends ChangeNotifier {
   List<ListingRequest> _userRequests = [];
 
   List<ListingRequest> get userRequests => _userRequests;
+
+  /// When the person last looked at their requests (the Requests tab).
+  DateTime? _seenAt;
+  static const _kSeenAt = 'requests_seen_at';
+
+  /// Answers that came in since the person last looked: the Requests badge.
+  int get unseenAnswers =>
+      userRequests
+          .where(
+            (r) =>
+                r.request.isAnswered &&
+                r.request.answeredAt != null &&
+                (_seenAt == null || r.request.answeredAt!.isAfter(_seenAt!)),
+          )
+          .length;
+
+  Future<void> loadSeen() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ms = prefs.getInt(_kSeenAt);
+      _seenAt = ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// The person has looked at their requests: clears the badge.
+  Future<void> markSeen() async {
+    _seenAt = DateTime.now();
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_kSeenAt, _seenAt!.millisecondsSinceEpoch);
+    } catch (_) {}
+  }
 
   Future<void> fetchUserRequests(String userId) async {
     _userRequests = await _requestController.getRequestsByUser(userId);
