@@ -179,6 +179,35 @@ ThemeData buildTheme() {
       elevation: 2,
       shape: rounded,
     ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: AppColors.canvas,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      height: 72,
+      indicatorColor: AppColors.primaryWash,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontFamily: WordmarkStyle.fontFamily,
+          fontSize: 12,
+          fontWeight:
+              states.contains(WidgetState.selected)
+                  ? FontWeight.w800
+                  : FontWeight.w600,
+          color:
+              states.contains(WidgetState.selected)
+                  ? AppColors.primary
+                  : AppColors.muted,
+        ),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color:
+              states.contains(WidgetState.selected)
+                  ? AppColors.primary
+                  : AppColors.muted,
+        ),
+      ),
+    ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: AppColors.canvas,
       selectedColor: AppColors.primaryWash,

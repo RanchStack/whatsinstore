@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/models/user_profile.dart';
-import 'package:whats_in_store_app/pages/home_page.dart';
+import 'package:whats_in_store_app/pages/app_shell.dart';
 import 'package:whats_in_store_app/pages/sign_in_page.dart';
 
 SupabaseClient get supabase => Supabase.instance.client;
@@ -18,7 +18,7 @@ class AuthGate extends StatelessWidget {
         final user = supabase.auth.currentUser;
         if (user == null) return const SignInPage();
         // Keyed by user so switching accounts rebuilds the home page from scratch.
-        return HomePage(key: ValueKey(user.id));
+        return AppShell(key: ValueKey(user.id));
       },
     );
   }

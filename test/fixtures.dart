@@ -81,12 +81,13 @@ List<VariantListing> twoVariants() => [
 ];
 
 UpdateRequest honeyRequest({
+  String id = '55555555-5555-5555-5555-555555555555',
   RequestStatus status = RequestStatus.open,
   String? variantId,
   DateTime? createdAt,
   DateTime? answeredAt,
 }) => UpdateRequest(
-  id: '55555555-5555-5555-5555-555555555555',
+  id: id,
   productId: testProductId,
   storeId: testStoreId,
   variantId: variantId,

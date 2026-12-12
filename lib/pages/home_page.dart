@@ -1,59 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:whats_in_store_app/brand/brand_palette.dart';
-import 'package:whats_in_store_app/brand/logo.dart';
 import 'package:provider/provider.dart';
-import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/brand/logo.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
-import 'package:whats_in_store_app/pages/create_product.dart';
-import 'package:whats_in_store_app/pages/search_page.dart';
-import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/pages/profile_page.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/widgets/request_tile.dart';
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+/// The Home tab: a greeting, how the person's stock checks stand, and the
+/// checks themselves (answered first).
+class HomePage extends StatelessWidget {
+  /// Opens the Profile tab (the avatar in the corner).
+  final VoidCallback? onOpenProfile;
+
+  const HomePage({this.onOpenProfile, super.key});
 
   static const routeName = 'home';
 
-  @override
-  State<StatefulWidget> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  List<ListingRequest> _userRequests = [];
-  bool isLoading = true;
-  String? _loadError;
-
-  @override
-  void initState() {
-    super.initState();
-    _initializeData();
-  }
-
-  Future<void> _initializeData() async {
-    final userProvider = Provider.of<UserProvider>(context, listen: false);
-    final requestProvider = Provider.of<RequestProvider>(
-      context,
-      listen: false,
-    );
-
-    try {
-      await userProvider.setProfile();
-      await requestProvider.fetchUserRequests(userProvider.userId!);
-    } catch (e) {
-      _loadError = 'Could not load your account: $e';
-    }
-
-    if (mounted) {
-      setState(() {
-        isLoading = false;
-      });
-    }
-  }
-
-  Future<void> _refreshRequests() async {
+  Future<void> _refresh(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final userId = context.read<UserProvider>().userId;
     try {
@@ -67,13 +32,64 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  @override
+  Widget build(BuildContext context) {
+    final name = context.watch<UserProvider>().username;
+    final requests = context.watch<RequestProvider>().userRequests;
+    final waiting = requests.where((r) => r.request.isOpen).length;
+    final answered = requests.where((r) => r.request.isAnswered).length;
+
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: () => _refresh(context),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          children: [
+            _Header(
+              name: name,
+              waiting: waiting,
+              answered: answered,
+              onOpenProfile: onOpenProfile,
+            ),
+            if (requests.isEmpty)
+              const _NoRequests()
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ..._group(
+                      context,
+                      'Answered',
+                      requests,
+                      (r) => r.isAnswered,
+                    ),
+                    ..._group(
+                      context,
+                      'Waiting for a check',
+                      requests,
+                      (r) => r.isOpen,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// A labelled group of requests, or nothing if there are none.
-  List<Widget> _requestGroup(
+  List<Widget> _group(
+    BuildContext context,
     String label,
+    List<ListingRequest> requests,
     bool Function(UpdateRequest) belongs,
   ) {
     final items = [
-      for (final r in _userRequests)
+      for (final r in requests)
         if (belongs(r.request)) r,
     ];
     if (items.isEmpty) return const [];
@@ -86,318 +102,193 @@ class _HomePageState extends State<HomePage> {
         Padding(
           key: ValueKey(item.request.id),
           padding: const EdgeInsets.only(bottom: 10),
-          child: RequestTile(item: item, onRequestDeleted: _deleteRequest),
+          child: RequestTile(
+            item: item,
+            onRequestDeleted:
+                () => ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Request cancelled')),
+                ),
+          ),
         ),
     ];
   }
+}
 
-  Future<void> _deleteRequest() async {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Request cancelled'),
-          duration: Duration(seconds: 3),
-        ),
-      );
-    }
-  }
+class _Header extends StatelessWidget {
+  final String? name;
+  final int waiting;
+  final int answered;
+  final VoidCallback? onOpenProfile;
 
-  void _openSearch() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const SearchPage()),
-    );
-  }
-
-  void _openAddProduct() {
-    Provider.of<ProductProvider>(context, listen: false).clearProduct();
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const CreateProduct()),
-    );
-  }
+  const _Header({
+    required this.name,
+    required this.waiting,
+    required this.answered,
+    this.onOpenProfile,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final userProvider = Provider.of<UserProvider>(context);
-    final username = userProvider.username;
-    final email = userProvider.email;
-    final textTheme = Theme.of(context).textTheme;
-
-    _userRequests =
-        Provider.of<RequestProvider>(context, listen: true).userRequests;
-
-    if (isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-
-    if (_loadError != null) {
-      return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_loadError!, textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () {
-                    setState(() {
-                      isLoading = true;
-                      _loadError = null;
-                    });
-                    _initializeData();
-                  },
-                  child: const Text('Try again'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: () => supabase.auth.signOut(),
-                  child: const Text('Sign out'),
-                ),
-              ],
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.primaryWash,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.paddingOf(context).top + 10,
+        16,
+        20,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 14,
+        children: [
+          Row(
+            children: [
+              const SizedBox(
+                height: 26,
+                child: BrandLogo(variant: LogoVariant.horizontal),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Your profile',
+                padding: EdgeInsets.zero,
+                onPressed: onOpenProfile,
+                icon: Avatar(name: name),
+              ),
+            ],
+          ),
+          Text(
+            name == null ? 'Hi there' : 'Hi $name',
+            style: const TextStyle(
+              fontSize: 26,
+              height: 1.25,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink,
             ),
           ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        shape: const Border(),
-        title: const SizedBox(
-          height: 30,
-          child: BrandLogo(
-            variant: LogoVariant.horizontal,
-            surface: LogoSurface.indigo,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout),
-            onPressed: () => userProvider.signOut(),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              color: AppColors.primary,
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: Column(
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: IntrinsicHeight(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              username ?? 'No Name',
-                              style: textTheme.headlineSmall?.copyWith(
-                                color: Colors.white,
-                              ),
-                            ),
-                            Text(
-                              email ?? 'No Email',
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.8),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Edit username',
-                        color: AppColors.discovery,
-                        icon: const Icon(Icons.edit, size: 20.0),
-                        onPressed: () => _showEditUsernameDialog(context),
-                      ),
-                    ],
+                  Expanded(
+                    child: _Count(
+                      count: waiting,
+                      label: 'waiting for a check',
+                      icon: Icons.query_stats,
+                      color: AppColors.discovery,
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.discovery,
-                            foregroundColor: AppColors.ink,
-                            iconColor: AppColors.ink,
-                          ),
-                          onPressed: _openSearch,
-                          icon: const Icon(Icons.search),
-                          label: const Text('Browse'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            iconColor: Colors.white,
-                            side: const BorderSide(
-                              color: Colors.white,
-                              width: 1.5,
-                            ),
-                          ),
-                          onPressed: _openAddProduct,
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add Product'),
-                        ),
-                      ),
-                    ],
+                  Expanded(
+                    child: _Count(
+                      count: answered,
+                      label: 'answered this week',
+                      icon: Icons.check_rounded,
+                      color: AppColors.availability,
+                    ),
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
-              child: Text(
-                'Your stock check requests',
-                style: textTheme.titleMedium,
-              ),
-            ),
-            Expanded(
-              child:
-                  _userRequests.isEmpty
-                      ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.inventory_2_outlined,
-                                size: 48,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(height: 12),
-                              const Text('No stock checks requested'),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Ask from any product page and you\'ll see answers here.',
-                                textAlign: TextAlign.center,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                      : RefreshIndicator(
-                        onRefresh: _refreshRequests,
-                        child: ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                          children: [
-                            ..._requestGroup('Answered', (r) => r.isAnswered),
-                            ..._requestGroup(
-                              'Waiting for a check',
-                              (r) => r.isOpen,
-                            ),
-                          ],
-                        ),
-                      ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-void _showEditUsernameDialog(BuildContext context) {
-  final userProvider = Provider.of<UserProvider>(context, listen: false);
-  showDialog(
-    context: context,
-    builder: (BuildContext context) => _EditUsernameDialog(userProvider),
+class _Count extends StatelessWidget {
+  final int count;
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  const _Count({
+    required this.count,
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: '$count $label',
+    excludeSemantics: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        spacing: 10,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 20, color: AppColors.ink),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$count',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.25,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
-class _EditUsernameDialog extends StatefulWidget {
-  const _EditUsernameDialog(this.userProvider);
-
-  final UserProvider userProvider;
+class _NoRequests extends StatelessWidget {
+  const _NoRequests();
 
   @override
-  State<_EditUsernameDialog> createState() => _EditUsernameDialogState();
-}
-
-class _EditUsernameDialogState extends State<_EditUsernameDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _controller;
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    final profile = widget.userProvider.userProfile;
-    _controller = TextEditingController(text: profile?.username ?? '');
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await widget.userProvider.updateUsername(_controller.text);
-      if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      final taken = e.toString().contains('23505');
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = taken ? 'That username is taken' : 'Could not save: $e';
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Edit Username'),
-      content: Form(
-        key: _formKey,
-        child: TextFormField(
-          controller: _controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: 'Enter new username',
-            errorText: _error,
-          ),
-          validator: validateUsername,
-          onFieldSubmitted: (_) => _save(),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
+    child: Column(
+      spacing: 8,
+      children: [
+        const Icon(Icons.query_stats, size: 48, color: AppColors.primary),
+        const Text(
+          'No stock checks yet',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Save'),
+        Text(
+          "Ask from any product page and you'll see the answers here.",
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.muted),
         ),
       ],
-    );
-  }
+    ),
+  );
 }

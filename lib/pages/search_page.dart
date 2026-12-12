@@ -17,7 +17,10 @@ const _gap = 12.0;
 /// Browse products: search at the top, then filters, then the results as a
 /// list or a grid. Everything shows until a search or filter narrows it.
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  /// Off in the tab bar, which has its own add button.
+  final bool showAddButton;
+
+  const SearchPage({this.showAddButton = true, super.key});
 
   static const routeName = 'search';
 
@@ -115,11 +118,14 @@ class _SearchPageState extends State<SearchPage> {
           child: _searchField(),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _addProduct,
-        tooltip: 'Add product',
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton:
+          widget.showAddButton
+              ? FloatingActionButton(
+                onPressed: _addProduct,
+                tooltip: 'Add product',
+                child: const Icon(Icons.add),
+              )
+              : null,
       body: Column(
         children: [
           _filters(),
