@@ -9,6 +9,7 @@ import 'package:whats_in_store_app/pages/app_shell.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
 import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/pages/search_page.dart';
+import 'package:whats_in_store_app/providers/location_provider.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:whats_in_store_app/theme.dart';
@@ -17,6 +18,7 @@ import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/widgets/request_tile.dart';
 
 import 'fixtures.dart';
+import 'location_fakes.dart';
 
 class FakeUserProvider extends UserProvider {
   @override
@@ -60,6 +62,9 @@ Widget appWith(List<ListingRequest> requests, {Widget? home}) => MultiProvider(
     ),
     ChangeNotifierProvider<ProductProvider>(
       create: (_) => FakeProductProvider(),
+    ),
+    ChangeNotifierProvider<LocationProvider>(
+      create: (_) => LocationProvider(locator: FakeLocator()),
     ),
   ],
   child: MaterialApp(theme: buildTheme(), home: home ?? const AppShell()),

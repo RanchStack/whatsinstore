@@ -6,10 +6,12 @@ import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/product.dart';
 import 'package:whats_in_store_app/models/product_edit.dart';
 import 'package:whats_in_store_app/models/variant.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
 import 'package:whats_in_store_app/utils/text.dart';
 
 enum SearchSort {
   lastUpdated('Newest first'),
+  nearest('Nearest'),
   name('Name A–Z'),
   mostRequested('Most requested');
 
@@ -27,11 +29,19 @@ class ProductQuery {
   final bool requestedOnly;
   final SearchSort sort;
 
+  /// Only stores within this area; null searches everywhere.
+  final Area? area;
+
+  /// Only products reported this recently.
+  final Duration? reportedWithin;
+
   const ProductQuery({
     this.term = '',
     this.inStockOnly = false,
     this.requestedOnly = false,
     this.sort = SearchSort.lastUpdated,
+    this.area,
+    this.reportedWithin,
   });
 
   ProductQuery copyWith({
@@ -39,16 +49,38 @@ class ProductQuery {
     bool? inStockOnly,
     bool? requestedOnly,
     SearchSort? sort,
+    Area? Function()? area,
+    Duration? Function()? reportedWithin,
   }) => ProductQuery(
     term: term ?? this.term,
     inStockOnly: inStockOnly ?? this.inStockOnly,
     requestedOnly: requestedOnly ?? this.requestedOnly,
     sort: sort ?? this.sort,
+    area: area == null ? this.area : area(),
+    reportedWithin:
+        reportedWithin == null ? this.reportedWithin : reportedWithin(),
   );
 
   /// Whether anything narrows the results (the order doesn't).
   bool get isNarrowed =>
-      cleanText(term).isNotEmpty || inStockOnly || requestedOnly;
+      cleanText(term).isNotEmpty ||
+      inStockOnly ||
+      requestedOnly ||
+      reportedWithin != null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProductQuery &&
+      other.term == term &&
+      other.inStockOnly == inStockOnly &&
+      other.requestedOnly == requestedOnly &&
+      other.sort == sort &&
+      other.area == area &&
+      other.reportedWithin == reportedWithin;
+
+  @override
+  int get hashCode =>
+      Object.hash(term, inStockOnly, requestedOnly, sort, area, reportedWithin);
 }
 
 /// A save the database refused because it would duplicate something.
@@ -352,15 +384,43 @@ class ProductController {
     }
     if (search.inStockOnly) query = query.gt('in_stock_count', 0);
     if (search.requestedOnly) query = query.gt('open_requests', 0);
+    if (search.reportedWithin case final within?) {
+      final since = DateTime.now().toUtc().subtract(within).toIso8601String();
+      query = query.gte('reported_at', since);
+    }
+    // A box around the area here; the exact circle below.
+    final area = search.area;
+    if (area != null) {
+      final box = area.centre.box(area.radiusKm);
+      query = query
+          .gte('store_lat', box.minLat)
+          .lte('store_lat', box.maxLat)
+          .gte('store_lng', box.minLng)
+          .lte('store_lng', box.maxLng);
+    }
 
     final rows = await switch (search.sort) {
       SearchSort.name => query.order('name', ascending: true),
-      SearchSort.lastUpdated => query.order('last_updated', ascending: false),
+      SearchSort.lastUpdated ||
+      SearchSort.nearest => query.order('last_updated', ascending: false),
       SearchSort.mostRequested => query
           .order('open_requests', ascending: false)
           .order('last_updated', ascending: false),
-    }.limit(100);
+    }.limit(area == null ? 100 : 300);
 
-    return rows.map(ProductListing.fromMap).toList();
+    var listings = rows.map(ProductListing.fromMap).toList();
+    if (area != null) {
+      listings =
+          listings
+              .where(
+                (l) => l.storePoint != null && area.contains(l.storePoint!),
+              )
+              .toList();
+      if (search.sort == SearchSort.nearest) {
+        double km(ProductListing l) => l.storePoint!.kmTo(area.centre);
+        listings.sort((a, b) => km(a).compareTo(km(b)));
+      }
+    }
+    return listings.take(100).toList();
   }
 }

@@ -6,11 +6,15 @@ import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
+import 'package:whats_in_store_app/providers/location_provider.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/results_layout.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
+import 'package:whats_in_store_app/widgets/location_sheet.dart';
 import 'package:whats_in_store_app/widgets/product_tile.dart';
+import 'package:whats_in_store_app/widgets/results_map.dart';
 
 const _gap = 12.0;
 
@@ -20,7 +24,10 @@ class SearchPage extends StatefulWidget {
   /// Off in the tab bar, which has its own add button.
   final bool showAddButton;
 
-  const SearchPage({this.showAddButton = true, super.key});
+  /// Searches to run when asked from elsewhere (Home's "near you" counts).
+  final ValueNotifier<ProductQuery?>? requests;
+
+  const SearchPage({this.showAddButton = true, this.requests, super.key});
 
   static const routeName = 'search';
 
@@ -39,25 +46,57 @@ class _SearchPageState extends State<SearchPage> {
   /// Hides whatever the last visit found until this visit's results arrive.
   bool _fresh = false;
 
+  late final LocationProvider _location = context.read<LocationProvider>();
+  Area? _area;
+
   @override
   void initState() {
     super.initState();
+    _area = _location.area;
+    _location.addListener(_onLocation);
+    widget.requests?.addListener(_onRequest);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _load();
+      if (!_onRequest()) _load();
       _loadMyRequests();
     });
   }
 
   @override
   void dispose() {
+    _location.removeListener(_onLocation);
+    widget.requests?.removeListener(_onRequest);
     _typing?.cancel();
     _term.dispose();
     super.dispose();
   }
 
+  /// Searches again when the place or distance changes.
+  void _onLocation() {
+    final area = _location.area;
+    if (area == _area) return;
+    _area = area;
+    if (area == null && _query.sort == SearchSort.nearest) {
+      _query = _query.copyWith(sort: SearchSort.lastUpdated);
+    }
+    _load();
+  }
+
+  /// Applies a search asked for elsewhere. Returns whether there was one.
+  bool _onRequest() {
+    final request = widget.requests?.value;
+    if (request == null) return false;
+    widget.requests!.value = null;
+    _term.text = request.term;
+    _search(request);
+    return true;
+  }
+
+  /// The search as run: [_query] within the chosen place.
+  ProductQuery get _effective => _query.copyWith(area: () => _location.area);
+
   Future<void> _load() async {
     _typing?.cancel();
-    await context.read<ProductProvider>().fetchProducts(_query);
+    await context.read<ProductProvider>().fetchProducts(_effective);
     if (mounted && !_fresh) setState(() => _fresh = true);
   }
 
@@ -171,6 +210,7 @@ class _SearchPageState extends State<SearchPage> {
     child: Row(
       spacing: 8,
       children: [
+        const LocationChip(),
         PopupMenuButton<SearchSort>(
           tooltip: 'Sort',
           initialValue: _query.sort,
@@ -178,13 +218,21 @@ class _SearchPageState extends State<SearchPage> {
           itemBuilder:
               (_) => [
                 for (final sort in SearchSort.values)
-                  PopupMenuItem(value: sort, child: Text(sort.label)),
+                  if (sort != SearchSort.nearest || _location.area != null)
+                    PopupMenuItem(value: sort, child: Text(sort.label)),
               ],
           child: Chip(
             avatar: const Icon(Icons.swap_vert, color: AppColors.ink),
             label: Text(_query.sort.label),
           ),
         ),
+        if (_query.reportedWithin != null)
+          InputChip(
+            label: const Text('Today'),
+            selected: true,
+            onDeleted:
+                () => _search(_query.copyWith(reportedWithin: () => null)),
+          ),
         FilterChip(
           label: const Text('In stock'),
           selected: _query.inStockOnly,
@@ -216,7 +264,11 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     return _Message(
-      _query.isNarrowed ? 'Nothing matches that yet' : 'No products yet',
+      _query.isNarrowed
+          ? 'Nothing matches that yet'
+          : _location.area != null
+          ? 'Nothing near ${_location.mode == LocationMode.city ? _location.cityName : 'you'} yet'
+          : 'No products yet',
       actions: [
         ElevatedButton(
           onPressed: _addProduct,
@@ -226,6 +278,11 @@ class _SearchPageState extends State<SearchPage> {
           TextButton(
             onPressed: _clearAll,
             child: const Text('Clear search and filters'),
+          ),
+        if (_location.area != null)
+          TextButton(
+            onPressed: () => showLocationSheet(context),
+            child: const Text('Search somewhere else'),
           ),
       ],
     );
@@ -262,6 +319,9 @@ class _Results extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = results.length;
+    final here = context.watch<LocationProvider>().point;
+    double? km(ProductListing l) =>
+        here == null || l.storePoint == null ? null : l.storePoint!.kmTo(here);
     final mine = {
       for (final r in context.watch<RequestProvider>().userRequests)
         if (r.request.isOpen) r.listing.key,
@@ -301,6 +361,11 @@ class _Results extends StatelessWidget {
                           tooltip: 'Grid',
                           icon: Icon(Icons.grid_view_rounded),
                         ),
+                        ButtonSegment(
+                          value: ResultsLayout.map,
+                          tooltip: 'Map',
+                          icon: Icon(Icons.map_outlined),
+                        ),
                       ],
                       selected: {layout},
                       onSelectionChanged: (s) => resultsLayout.choose(s.first),
@@ -310,8 +375,13 @@ class _Results extends StatelessWidget {
               ),
               Expanded(
                 child: switch (layout) {
-                  ResultsLayout.list => _list(mine),
-                  ResultsLayout.grid => _grid(mine),
+                  ResultsLayout.list => _list(mine, km),
+                  ResultsLayout.grid => _grid(mine, km),
+                  ResultsLayout.map => ResultsMap(
+                    results: results,
+                    here: here,
+                    mine: mine,
+                  ),
                 },
               ),
             ],
@@ -319,40 +389,44 @@ class _Results extends StatelessWidget {
     );
   }
 
-  Widget _list(Set<String> mine) => ListView.separated(
-    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    padding: _padding,
-    itemCount: results.length,
-    separatorBuilder: (_, _) => const SizedBox(height: 10),
-    itemBuilder:
-        (_, i) => ProductTile(
-          listing: results[i],
-          requestedByMe: mine.contains(results[i].key),
-        ),
-  );
-
-  Widget _grid(Set<String> mine) => LayoutBuilder(
-    builder: (context, box) {
-      // Two columns on a phone, more on wider screens.
-      final inner = box.maxWidth - 2 * _gap;
-      final columns = (inner / 260).ceil().clamp(2, 6);
-      final width = (inner - _gap * (columns - 1)) / columns;
-      return GridView.builder(
+  Widget _list(Set<String> mine, double? Function(ProductListing) km) =>
+      ListView.separated(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: _padding,
         itemCount: results.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          crossAxisSpacing: _gap,
-          mainAxisSpacing: _gap,
-          mainAxisExtent: ProductGridTile.heightFor(context, width),
-        ),
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder:
-            (_, i) => ProductGridTile(
+            (_, i) => ProductTile(
               listing: results[i],
               requestedByMe: mine.contains(results[i].key),
+              distanceKm: km(results[i]),
             ),
       );
-    },
-  );
+
+  Widget _grid(Set<String> mine, double? Function(ProductListing) km) =>
+      LayoutBuilder(
+        builder: (context, box) {
+          // Two columns on a phone, more on wider screens.
+          final inner = box.maxWidth - 2 * _gap;
+          final columns = (inner / 260).ceil().clamp(2, 6);
+          final width = (inner - _gap * (columns - 1)) / columns;
+          return GridView.builder(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: _padding,
+            itemCount: results.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: _gap,
+              mainAxisSpacing: _gap,
+              mainAxisExtent: ProductGridTile.heightFor(context, width),
+            ),
+            itemBuilder:
+                (_, i) => ProductGridTile(
+                  listing: results[i],
+                  requestedByMe: mine.contains(results[i].key),
+                  distanceKm: km(results[i]),
+                ),
+          );
+        },
+      );
 }

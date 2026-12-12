@@ -6,6 +6,7 @@ import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/dates.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
 
 // Pieces shared by the product cards on the browse page and the stock check
 // requests on the home page, so the two always look alike.
@@ -54,7 +55,10 @@ class TappableCard extends StatelessWidget {
 class StoreName extends StatelessWidget {
   final ProductListing listing;
 
-  const StoreName(this.listing, {super.key});
+  /// How far away the store is, shown after its name.
+  final double? distanceKm;
+
+  const StoreName(this.listing, {this.distanceKm, super.key});
 
   @override
   Widget build(BuildContext context) => Row(
@@ -69,6 +73,8 @@ class StoreName extends StatelessWidget {
           semanticLabel: 'Claimed by the store',
         ),
       ],
+      if (distanceKm case final km?)
+        Flexible(child: OneLine(' · ${formatDistance(km)}', style: cardMuted)),
     ],
   );
 }
@@ -77,12 +83,18 @@ class StoreName extends StatelessWidget {
 class StoreLine extends StatelessWidget {
   final ProductListing listing;
   final DateTime? reportedAt;
+  final double? distanceKm;
 
-  const StoreLine(this.listing, {required this.reportedAt, super.key});
+  const StoreLine(
+    this.listing, {
+    required this.reportedAt,
+    this.distanceKm,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) => SplitLine(
-    left: StoreName(listing),
+    left: StoreName(listing, distanceKm: distanceKm),
     right:
         reportedAt == null
             ? null

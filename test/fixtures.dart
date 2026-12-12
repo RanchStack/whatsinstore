@@ -2,6 +2,7 @@ import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/stock_level.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/models/variant.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
 
 const testUserId = '11111111-1111-1111-1111-111111111111';
 const otherUserId = '22222222-2222-2222-2222-222222222222';
@@ -21,6 +22,7 @@ ProductListing honeyListing({
   double? minPrice = 6.98,
   double? maxPrice = 6.98,
   bool reported = true,
+  GeoPoint? storePoint,
 }) => ProductListing(
   productId: testProductId,
   name: name,
@@ -37,6 +39,7 @@ ProductListing honeyListing({
   inStockCount: inStockCount,
   minPrice: minPrice,
   maxPrice: maxPrice,
+  storePoint: storePoint,
   reportedAt:
       reported
           ? lastUpdated ?? DateTime.now().subtract(const Duration(days: 7))

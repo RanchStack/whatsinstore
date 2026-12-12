@@ -2,6 +2,7 @@ import 'package:whats_in_store_app/config/env.dart';
 import 'package:whats_in_store_app/models/stock_level.dart';
 import 'package:whats_in_store_app/models/store.dart';
 import 'package:whats_in_store_app/models/variant.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
 import 'package:whats_in_store_app/utils/options.dart';
 
 DateTime? _date(Object? value) =>
@@ -38,6 +39,9 @@ class ProductListing {
   final double? minPrice;
   final double? maxPrice;
 
+  /// The store's map pin, when it has one.
+  final GeoPoint? storePoint;
+
   const ProductListing({
     required this.productId,
     required this.name,
@@ -60,6 +64,7 @@ class ProductListing {
     this.topStockLevel,
     this.minPrice,
     this.maxPrice,
+    this.storePoint,
   });
 
   factory ProductListing.fromMap(Map<String, dynamic> map) => ProductListing(
@@ -84,6 +89,13 @@ class ProductListing {
     topStockLevel: StockLevel.fromDb(map['top_stock_level'] as String?),
     minPrice: (map['min_price'] as num?)?.toDouble(),
     maxPrice: (map['max_price'] as num?)?.toDouble(),
+    storePoint:
+        map['store_lat'] == null || map['store_lng'] == null
+            ? null
+            : GeoPoint(
+              (map['store_lat'] as num).toDouble(),
+              (map['store_lng'] as num).toDouble(),
+            ),
   );
 
   /// "\$9.50", "from \$5.29" when variants differ, or null without a price.
@@ -108,6 +120,7 @@ class ProductListing {
     city: storeCity,
     address: storeAddress,
     isClaimed: storeIsClaimed,
+    point: storePoint,
   );
 }
 
