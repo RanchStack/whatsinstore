@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
 import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/pages/profile_page.dart';
@@ -30,6 +31,9 @@ class _AppShellState extends State<AppShell> {
 
   /// Tabs are built the first time they're opened, then kept as they were.
   late final Set<AppTab> _opened = {_tab};
+
+  /// A search for Browse to run, from Home's "near you" counts.
+  final _browse = ValueNotifier<ProductQuery?>(null);
   bool isLoading = true;
   String? _loadError;
 
@@ -51,6 +55,17 @@ class _AppShellState extends State<AppShell> {
     if (mounted) setState(() => isLoading = false);
   }
 
+  @override
+  void dispose() {
+    _browse.dispose();
+    super.dispose();
+  }
+
+  void _openBrowse(ProductQuery query) {
+    _browse.value = query;
+    _open(AppTab.browse);
+  }
+
   void _open(AppTab tab) => setState(() {
     _tab = tab;
     _opened.add(tab);
@@ -65,8 +80,11 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _page(AppTab tab) => switch (tab) {
-    AppTab.home => HomePage(onOpenProfile: () => _open(AppTab.profile)),
-    AppTab.browse => const SearchPage(showAddButton: false),
+    AppTab.home => HomePage(
+      onOpenProfile: () => _open(AppTab.profile),
+      onBrowse: _openBrowse,
+    ),
+    AppTab.browse => SearchPage(showAddButton: false, requests: _browse),
     AppTab.profile => const ProfilePage(),
   };
 

@@ -3,7 +3,12 @@ import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/brand/logo.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/profile_page.dart';
+import 'package:whats_in_store_app/controllers/product_controller.dart';
+import 'package:whats_in_store_app/providers/location_provider.dart';
+import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
+import 'package:whats_in_store_app/widgets/location_sheet.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/widgets/request_tile.dart';
@@ -14,7 +19,10 @@ class HomePage extends StatelessWidget {
   /// Opens the Profile tab (the avatar in the corner).
   final VoidCallback? onOpenProfile;
 
-  const HomePage({this.onOpenProfile, super.key});
+  /// Opens Browse with this search (the "near you" counts).
+  final ValueChanged<ProductQuery>? onBrowse;
+
+  const HomePage({this.onOpenProfile, this.onBrowse, super.key});
 
   static const routeName = 'home';
 
@@ -36,8 +44,6 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = context.watch<UserProvider>().username;
     final requests = context.watch<RequestProvider>().userRequests;
-    final waiting = requests.where((r) => r.request.isOpen).length;
-    final answered = requests.where((r) => r.request.isAnswered).length;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -48,9 +54,8 @@ class HomePage extends StatelessWidget {
           children: [
             _Header(
               name: name,
-              waiting: waiting,
-              answered: answered,
               onOpenProfile: onOpenProfile,
+              onBrowse: onBrowse,
             ),
             if (requests.isEmpty)
               const _NoRequests()
@@ -62,13 +67,13 @@ class HomePage extends StatelessWidget {
                   children: [
                     ..._group(
                       context,
-                      'Answered',
+                      'Your answered checks',
                       requests,
                       (r) => r.isAnswered,
                     ),
                     ..._group(
                       context,
-                      'Waiting for a check',
+                      'Your checks waiting',
                       requests,
                       (r) => r.isOpen,
                     ),
@@ -116,16 +121,10 @@ class HomePage extends StatelessWidget {
 
 class _Header extends StatelessWidget {
   final String? name;
-  final int waiting;
-  final int answered;
   final VoidCallback? onOpenProfile;
+  final ValueChanged<ProductQuery>? onBrowse;
 
-  const _Header({
-    required this.name,
-    required this.waiting,
-    required this.answered,
-    this.onOpenProfile,
-  });
+  const _Header({required this.name, this.onOpenProfile, this.onBrowse});
 
   @override
   Widget build(BuildContext context) {
@@ -170,30 +169,7 @@ class _Header extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(right: 4),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 10,
-                children: [
-                  Expanded(
-                    child: _Count(
-                      count: waiting,
-                      label: 'waiting for a check',
-                      icon: Icons.query_stats,
-                      color: AppColors.discovery,
-                    ),
-                  ),
-                  Expanded(
-                    child: _Count(
-                      count: answered,
-                      label: 'answered this week',
-                      icon: Icons.check_rounded,
-                      color: AppColors.availability,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            child: _NearYou(onBrowse: onBrowse),
           ),
         ],
       ),
@@ -201,67 +177,179 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _Count extends StatelessWidget {
-  final int count;
-  final String label;
+/// What's happening around the person: open stock check requests, and
+/// stock reported today. Each opens Browse showing them.
+class _NearYou extends StatefulWidget {
+  final ValueChanged<ProductQuery>? onBrowse;
+
+  const _NearYou({this.onBrowse});
+
+  @override
+  State<_NearYou> createState() => _NearYouState();
+}
+
+class _NearYouState extends State<_NearYou> {
+  static const _requested = ProductQuery(
+    requestedOnly: true,
+    sort: SearchSort.mostRequested,
+  );
+  static const _today = ProductQuery(reportedWithin: Duration(days: 1));
+
+  Area? _area;
+  Future<(int, int)>? _counts;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final area = context.watch<LocationProvider>().area;
+    if (area != _area || (area != null && _counts == null)) {
+      _area = area;
+      _counts = area == null ? null : _load(area);
+    }
+  }
+
+  Future<(int, int)> _load(Area area) async {
+    final products = context.read<ProductProvider>();
+    final counts = await Future.wait([
+      products.count(_requested.copyWith(area: () => area)),
+      products.count(_today.copyWith(area: () => area)),
+    ]);
+    return (counts[0], counts[1]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final location = context.watch<LocationProvider>();
+    if (location.area == null) {
+      return _Tile(
+        icon: Icons.location_on_outlined,
+        color: AppColors.primary,
+        iconColor: Colors.white,
+        title: location.locating ? 'Finding you...' : "See what's near you",
+        subtitle: 'Choose your location or a city',
+        onTap: () => showLocationSheet(context),
+      );
+    }
+    final where =
+        location.mode == LocationMode.city
+            ? 'near ${location.cityName}'
+            : 'near you';
+    return FutureBuilder(
+      future: _counts,
+      builder: (context, snap) {
+        String show(int? n) =>
+            snap.hasError
+                ? '–'
+                : n == null
+                ? '…'
+                : n >= 100
+                ? '99+'
+                : '$n';
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              Expanded(
+                child: _Tile(
+                  icon: Icons.query_stats,
+                  color: AppColors.discovery,
+                  title: show(snap.data?.$1),
+                  subtitle: 'requests $where',
+                  big: true,
+                  onTap: () => widget.onBrowse?.call(_requested),
+                ),
+              ),
+              Expanded(
+                child: _Tile(
+                  icon: Icons.update,
+                  color: AppColors.availability,
+                  title: show(snap.data?.$2),
+                  subtitle: 'updates today',
+                  big: true,
+                  onTap: () => widget.onBrowse?.call(_today),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
   final IconData icon;
   final Color color;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final bool big;
+  final VoidCallback? onTap;
 
-  const _Count({
-    required this.count,
-    required this.label,
+  const _Tile({
     required this.icon,
     required this.color,
+    this.iconColor = AppColors.ink,
+    required this.title,
+    required this.subtitle,
+    this.big = false,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) => Semantics(
-    container: true,
-    label: '$count $label',
+    button: onTap != null,
+    label: '$title $subtitle',
     excludeSemantics: true,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.canvas,
+    child: Material(
+      color: AppColors.canvas,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        spacing: 10,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 20, color: AppColors.ink),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '$count',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    height: 1.2,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
-                  ),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            spacing: 10,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.25,
-                    color: AppColors.muted,
-                  ),
+                child: Icon(icon, size: 20, color: iconColor),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: big ? 20 : 16,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.25,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              if (!big) const Icon(Icons.chevron_right, color: AppColors.muted),
+            ],
           ),
-        ],
+        ),
       ),
     ),
   );

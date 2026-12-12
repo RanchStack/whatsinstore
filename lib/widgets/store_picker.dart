@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:whats_in_store_app/controllers/store_controller.dart';
 import 'package:whats_in_store_app/models/store.dart';
+import 'package:provider/provider.dart';
+import 'package:whats_in_store_app/providers/location_provider.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
 import 'package:whats_in_store_app/utils/text.dart';
 
 /// A form field that picks an existing store or adds a new one.
@@ -85,7 +88,10 @@ class _StoreSearchDialogState extends State<_StoreSearchDialog> {
       _error = null;
     });
     try {
-      final stores = await StoreController.instance.search(query);
+      final stores = await StoreController.instance.search(
+        query,
+        near: context.read<LocationProvider>().point,
+      );
       if (mounted && query == _queryController.text) {
         setState(() => _stores = stores);
       }
@@ -106,8 +112,9 @@ class _StoreSearchDialogState extends State<_StoreSearchDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final here = context.watch<LocationProvider>().point;
     return AlertDialog(
-      title: const Text('Choose a store'),
+      title: Text(here == null ? 'Choose a store' : 'Choose a store nearby'),
       content: SizedBox(
         width: 400,
         height: 400,
@@ -138,13 +145,18 @@ class _StoreSearchDialogState extends State<_StoreSearchDialog> {
                         itemCount: _stores.length,
                         itemBuilder: (context, i) {
                           final store = _stores[i];
+                          final km =
+                              here == null || store.point == null
+                                  ? null
+                                  : store.point!.kmTo(here);
                           return ListTile(
                             title: Text(store.name),
                             subtitle: Text(
                               [
                                 if (store.address != null) store.address!,
                                 store.city,
-                              ].join(', '),
+                                if (km != null) formatDistance(km),
+                              ].join(' · '),
                             ),
                             trailing:
                                 store.isClaimed
@@ -184,7 +196,17 @@ class _AddStoreDialogState extends State<_AddStoreDialog> {
     text: cleanText(widget.initialName),
   );
   final _addressController = TextEditingController();
-  final _cityController = TextEditingController();
+  late final _cityController = TextEditingController(
+    text:
+        context.read<LocationProvider>().mode == LocationMode.city
+            ? context.read<LocationProvider>().cityName
+            : null,
+  );
+
+  /// Pin the new store where the person is standing (phone location only:
+  /// a city's centre isn't the store's spot).
+  late bool _pinHere =
+      context.read<LocationProvider>().mode == LocationMode.device;
   bool _saving = false;
   String? _error;
 
@@ -207,6 +229,7 @@ class _AddStoreDialogState extends State<_AddStoreDialog> {
         name: _nameController.text,
         address: _addressController.text,
         city: _cityController.text,
+        at: _pinHere ? context.read<LocationProvider>().point : null,
       );
       if (mounted) Navigator.of(context).pop(store);
     } catch (e) {
@@ -253,6 +276,15 @@ class _AddStoreDialogState extends State<_AddStoreDialog> {
               decoration: const InputDecoration(labelText: 'City'),
               validator: (v) => _required(v, 'City'),
             ),
+            if (context.watch<LocationProvider>().mode == LocationMode.device)
+              SwitchListTile(
+                key: const ValueKey('pin_here'),
+                contentPadding: EdgeInsets.zero,
+                value: _pinHere,
+                onChanged: (v) => setState(() => _pinHere = v),
+                title: const Text("I'm at this store"),
+                subtitle: const Text('Puts it on the map where you are now'),
+              ),
           ],
         ),
       ),

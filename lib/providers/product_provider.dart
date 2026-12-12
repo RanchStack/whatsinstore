@@ -63,6 +63,11 @@ class ProductProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// How many products match [query] (up to 100), without changing the
+  /// results on screen. For Home's "near you" counts.
+  Future<int> count(ProductQuery query) async =>
+      (await _controller.search(query)).length;
+
   void setProduct(
     ProductListing listing, {
     List<UpdateRequest> requests = const [],

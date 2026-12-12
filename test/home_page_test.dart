@@ -13,6 +13,7 @@ import 'package:whats_in_store_app/providers/location_provider.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:whats_in_store_app/theme.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/widgets/request_tile.dart';
@@ -46,25 +47,34 @@ class FakeRequestProvider extends RequestProvider {
   Future<void> fetchUserRequests(String userId) async {}
 }
 
-/// Browse loads nothing in tests.
+/// Browse loads nothing in tests; Home's counts are made up.
 class FakeProductProvider extends ProductProvider {
+  final searches = <ProductQuery>[];
   @override
   List<ProductListing> get products => const [];
   @override
-  Future<void> fetchProducts(ProductQuery query) async {}
+  Future<void> fetchProducts(ProductQuery query) async => searches.add(query);
+  @override
+  Future<int> count(ProductQuery query) async =>
+      query.requestedOnly ? 2 : (query.reportedWithin != null ? 5 : 0);
 }
 
-Widget appWith(List<ListingRequest> requests, {Widget? home}) => MultiProvider(
+Widget appWith(
+  List<ListingRequest> requests, {
+  Widget? home,
+  LocationProvider? location,
+  FakeProductProvider? products,
+}) => MultiProvider(
   providers: [
     ChangeNotifierProvider<UserProvider>(create: (_) => FakeUserProvider()),
     ChangeNotifierProvider<RequestProvider>(
       create: (_) => FakeRequestProvider(requests),
     ),
-    ChangeNotifierProvider<ProductProvider>(
-      create: (_) => FakeProductProvider(),
+    ChangeNotifierProvider<ProductProvider>.value(
+      value: products ?? FakeProductProvider(),
     ),
-    ChangeNotifierProvider<LocationProvider>(
-      create: (_) => LocationProvider(locator: FakeLocator()),
+    ChangeNotifierProvider<LocationProvider>.value(
+      value: location ?? LocationProvider(locator: FakeLocator()),
     ),
   ],
   child: MaterialApp(theme: buildTheme(), home: home ?? const AppShell()),
@@ -84,16 +94,46 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('Home', () {
-    testWidgets('greets the person and counts their stock checks', (
+    testWidgets('greets the person and invites them to set a location', (
       tester,
     ) async {
       await tester.pumpWidget(appWith([open, answered]));
       await tester.pumpAndSettle();
       expect(find.text('Hi MockUser'), findsOneWidget);
-      expect(find.bySemanticsLabel('1 waiting for a check'), findsOneWidget);
-      expect(find.bySemanticsLabel('1 answered this week'), findsOneWidget);
+      expect(find.text("See what's near you"), findsOneWidget);
       // The email lives on Profile now.
       expect(find.text('mockuser@nait.ca'), findsNothing);
+
+      await tester.tap(find.text("See what's near you"));
+      await tester.pumpAndSettle();
+      expect(find.text('Search near'), findsOneWidget);
+    });
+
+    testWidgets('counts requests and updates near the person', (tester) async {
+      final location = LocationProvider(locator: FakeLocator());
+      await location.useDevice();
+      final products = FakeProductProvider();
+      await tester.pumpWidget(
+        appWith(const [], location: location, products: products),
+      );
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('2 requests near you'), findsOneWidget);
+      expect(find.bySemanticsLabel('5 updates today'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('2 requests near you'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchPage), findsOneWidget);
+      final last = products.searches.last;
+      expect(last.requestedOnly, isTrue);
+      expect(last.area, const Area(whyteAve, 10));
+    });
+
+    testWidgets('a chosen city is named', (tester) async {
+      final location = LocationProvider(locator: FakeLocator());
+      await location.useCity(edmonton);
+      await tester.pumpWidget(appWith(const [], location: location));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('2 requests near Edmonton'), findsOneWidget);
     });
 
     testWidgets('lists answered checks before waiting ones', (tester) async {
@@ -101,16 +141,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(RequestTile), findsNWidgets(2));
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('ANSWERED'), lessThan(top('Sourdough loaf')));
-      expect(top('Sourdough loaf'), lessThan(top('WAITING FOR A CHECK')));
-      expect(top('WAITING FOR A CHECK'), lessThan(top('Organic Honey')));
+      expect(top('YOUR ANSWERED CHECKS'), lessThan(top('Sourdough loaf')));
+      expect(top('Sourdough loaf'), lessThan(top('YOUR CHECKS WAITING')));
+      expect(top('YOUR CHECKS WAITING'), lessThan(top('Organic Honey')));
     });
 
     testWidgets('says how to ask when there are no checks', (tester) async {
       await tester.pumpWidget(appWith(const []));
       await tester.pumpAndSettle();
       expect(find.text('No stock checks yet'), findsOneWidget);
-      expect(find.bySemanticsLabel('0 waiting for a check'), findsOneWidget);
     });
   });
 
