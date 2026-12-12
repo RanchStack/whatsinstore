@@ -10,9 +10,9 @@ import 'package:whats_in_store_app/utils/geo.dart';
 import 'package:whats_in_store_app/utils/text.dart';
 
 enum SearchSort {
-  lastUpdated('Newest first'),
+  lastUpdated('Newest'),
   nearest('Nearest'),
-  name('Name A–Z'),
+  name('A–Z'),
   mostRequested('Most requested');
 
   final String label;

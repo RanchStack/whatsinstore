@@ -117,7 +117,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Filters · 2'), findsOneWidget);
 
-    await tester.tap(find.text('Newest first'));
+    await tester.tap(find.text('Newest'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Most requested'));
     await tester.pumpAndSettle();
@@ -189,8 +189,8 @@ void main() {
     expect(find.text('Within 10 km'), findsOneWidget);
     expect(find.text('150 m'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Newest first'));
-    await tester.tap(find.text('Newest first'));
+    await tester.ensureVisible(find.text('Newest'));
+    await tester.tap(find.text('Newest'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nearest'));
     await tester.pumpAndSettle();
@@ -210,8 +210,8 @@ void main() {
 
   testWidgets('Nearest is only offered with a place', (tester) async {
     await open(tester);
-    await tester.ensureVisible(find.text('Newest first'));
-    await tester.tap(find.text('Newest first'));
+    await tester.ensureVisible(find.text('Newest'));
+    await tester.tap(find.text('Newest'));
     await tester.pumpAndSettle();
     expect(find.text('Nearest'), findsNothing);
   });

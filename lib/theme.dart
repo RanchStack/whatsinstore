@@ -209,6 +209,8 @@ ThemeData buildTheme() {
       ),
     ),
     chipTheme: base.chipTheme.copyWith(
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       backgroundColor: AppColors.canvas,
       selectedColor: AppColors.primaryWash,
       side: const BorderSide(color: AppColors.line),
