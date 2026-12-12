@@ -11,6 +11,7 @@ import 'package:whats_in_store_app/utils/results_layout.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
 import 'package:whats_in_store_app/pages/history_page.dart';
+import 'package:whats_in_store_app/pages/app_shell.dart';
 import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/pages/search_page.dart';
@@ -71,7 +72,7 @@ class MainApp extends StatelessWidget {
           case '/':
             return MaterialPageRoute(builder: (context) => const AuthGate());
           case HomePage.routeName:
-            page = MaterialPageRoute(builder: (context) => const HomePage());
+            page = MaterialPageRoute(builder: (context) => const AppShell());
             break;
           case CreateProduct.routeName:
             page = MaterialPageRoute(
