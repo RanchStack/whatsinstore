@@ -19,7 +19,7 @@ class Env {
 
   /// Map tiles. OpenStreetMap's own servers are fine for development but not
   /// for a released app (see the roadmap's "Before going live"); switch with
-  ///   --dart-define=MAP_TILES_URL=https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=...
+  ///   --dart-define=MAP_TILES_URL=https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token=...
   static const mapTilesUrl = String.fromEnvironment(
     'MAP_TILES_URL',
     defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',

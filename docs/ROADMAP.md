@@ -126,10 +126,15 @@ can only post for their store, etc.).
 
 ## Before going live
 
-- [ ] **Map tiles.** The map uses OpenStreetMap's own tile servers, which are fine for testing
-  but not allowed for a released app. Create a free MapTiler account and build with
-  `--dart-define=MAP_TILES_URL=https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=...`
-  (see `lib/config/env.dart`). Keep the "OpenStreetMap contributors" credit.
+- [ ] **Map tiles: switch to Mapbox.** The map uses OpenStreetMap's own tile servers, which are
+  fine for testing but not allowed for a released app. Create a free Mapbox account (the free tier
+  covers about 200,000 tiles a month, roughly 7,000 to 13,000 map views; check it allows our
+  commercial use) and make a public access token limited to tile requests. Build with
+  `--dart-define=MAP_TILES_URL=https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token=...`
+  (see `lib/config/env.dart`). Add "© Mapbox" next to the "OpenStreetMap contributors" credit
+  in `lib/widgets/results_map.dart`, as Mapbox's terms require. If map use grows enough to cost
+  real money, self-hosting a Canada map with Protomaps on Cloudflare R2 is the cheaper next step
+  (about $0 to $5 a month, a day of setup).
 - [ ] **Custom email (SMTP) for Supabase Auth.** Supabase's built-in sender only delivers to
   project team members, a couple of emails an hour, and locks the email templates. Connect a
   provider (e.g. Resend's free tier, which needs a domain we own) under Authentication → Emails →
@@ -148,7 +153,7 @@ can only post for their store, etc.).
 | Cloudflare Pages | Unlimited static | Web/PWA hosting |
 | Firebase Cloud Messaging | Free | Push only |
 | OpenStreetMap | Free (attribution) | Store data |
-| MapTiler | Free tier | Map tiles (OSM's own tile servers aren't for app traffic) |
+| Mapbox | Free tier (~200k tiles/mo), then ~$0.15–0.25 per 1,000 tiles | Map tiles (OSM's own tile servers aren't for app traffic) |
 | ML Kit / Gemini free tier | Free | AI features |
 | GitHub Actions | Free for public repos | CI |
 
