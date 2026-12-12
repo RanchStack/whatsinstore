@@ -6,13 +6,16 @@ import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/models/listing.dart';
 import 'package:whats_in_store_app/models/update_request.dart';
 import 'package:whats_in_store_app/pages/search_page.dart';
+import 'package:whats_in_store_app/providers/location_provider.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/results_layout.dart';
 import 'package:whats_in_store_app/widgets/product_tile.dart';
 
 import 'fixtures.dart';
+import 'location_fakes.dart';
 
 class _FakeRequests extends RequestProvider {
   final List<ListingRequest> mine;
@@ -36,6 +39,9 @@ class _FakeProvider extends ProductProvider {
     searches.add(query);
     notifyListeners();
   }
+
+  @override
+  Future<List<String>> categories() async => ['Bakery', 'Toys'];
 }
 
 void main() {
@@ -53,6 +59,7 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     List<ListingRequest> mine = const [],
+    LocationProvider? location,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -63,6 +70,9 @@ void main() {
           ChangeNotifierProvider<ProductProvider>.value(value: provider),
           ChangeNotifierProvider<RequestProvider>(
             create: (_) => _FakeRequests(mine),
+          ),
+          ChangeNotifierProvider<LocationProvider>.value(
+            value: location ?? LocationProvider(locator: FakeLocator()),
           ),
         ],
         child: MaterialApp(theme: buildTheme(), home: const SearchPage()),
@@ -99,13 +109,18 @@ void main() {
 
   testWidgets('filters and sorting combine with the search', (tester) async {
     await open(tester);
-    await tester.tap(find.text('In stock'));
+    await tester.ensureVisible(find.byKey(const ValueKey('filters')));
+    await tester.tap(find.byKey(const ValueKey('filters')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Requested'));
-    await tester.tap(find.text('Requested'));
+    await tester.tap(find.text('In stock').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Newest first'));
-    await tester.tap(find.text('Newest first'));
+    await tester.tap(find.text('Requested').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show results'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filters · 2'), findsOneWidget);
+
+    await tester.tap(find.text('Sort: Newest'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Most requested'));
     await tester.pumpAndSettle();
@@ -114,6 +129,13 @@ void main() {
       (last.inStockOnly, last.requestedOnly, last.sort),
       (true, true, SearchSort.mostRequested),
     );
+
+    // Each chosen filter shows under the bar and can be removed there.
+    await tester.tap(find.byTooltip('Remove In stock'));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.inStockOnly, isFalse);
+    expect(provider.searches.last.requestedOnly, isTrue);
+    expect(find.text('Filters · 1'), findsOneWidget);
   });
 
   testWidgets('switches to a grid and remembers it', (tester) async {
@@ -155,10 +177,139 @@ void main() {
     expect(find.byTooltip('Stock check requested'), findsOneWidget);
   });
 
+  testWidgets('searches near the chosen place, nearest first', (tester) async {
+    const near = GeoPoint(53.5182, -113.5010),
+        far = GeoPoint(53.5985, -113.4920);
+    provider.found = [
+      honeyListing(name: 'Far one', storePoint: far),
+      honeyListing(name: 'Near one', storePoint: near),
+    ];
+    final location = LocationProvider(locator: FakeLocator());
+    await location.useDevice();
+    await open(tester, location: location);
+
+    expect(provider.searches.last.area, const Area(whyteAve, 10));
+    expect(find.text('Within 10 km'), findsOneWidget);
+    expect(find.text('150 m'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Sort: Newest'));
+    await tester.tap(find.text('Sort: Newest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nearest'));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.sort, SearchSort.nearest);
+
+    // Changing the distance searches again.
+    await location.setRadius(5);
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.area, const Area(whyteAve, 5));
+
+    // Without a place, Nearest makes no sense and is dropped.
+    await location.useAnywhere();
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.area, isNull);
+    expect(provider.searches.last.sort, SearchSort.lastUpdated);
+  });
+
+  testWidgets('price, category and sorting by price', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Sort: Newest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lowest price'));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.sort, SearchSort.priceLow);
+    expect(find.text('Sort: Lowest price'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('filters')));
+    await tester.tap(find.byKey(const ValueKey('filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Under \$25'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toys'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show results'));
+    await tester.pumpAndSettle();
+
+    final last = provider.searches.last;
+    expect(last.maxPrice, 25.0);
+    expect(last.categories, {'Toys'});
+    expect(find.text('Filters · 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove Toys'));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.categories, isEmpty);
+    expect(provider.searches.last.maxPrice, 25.0);
+  });
+
+  testWidgets('Nearest is only offered with a place', (tester) async {
+    await open(tester);
+    await tester.ensureVisible(find.text('Sort: Newest'));
+    await tester.tap(find.text('Sort: Newest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nearest'), findsNothing);
+  });
+
+  testWidgets('the map shows a pin per store', (tester) async {
+    provider.found = [
+      honeyListing(name: 'A', storePoint: const GeoPoint(53.5182, -113.5010)),
+      honeyListing(name: 'B', storePoint: const GeoPoint(53.5182, -113.5010)),
+      honeyListing(name: 'C'),
+    ];
+    await open(tester);
+    await tester.tap(find.byIcon(Icons.map_outlined));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      find.bySemanticsLabel("Nature's Market, 2 products"),
+      findsOneWidget,
+    );
+    expect(find.textContaining('1 not on the map'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.storefront));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ProductTile), findsNWidgets(2));
+  });
+
+  testWidgets('a search from elsewhere is applied', (tester) async {
+    final requests = ValueNotifier<ProductQuery?>(
+      const ProductQuery(requestedOnly: true),
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<ProductProvider>.value(value: provider),
+          ChangeNotifierProvider<RequestProvider>(
+            create: (_) => _FakeRequests(const []),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => LocationProvider(locator: FakeLocator()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: SearchPage(requests: requests),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(provider.searches.single.requestedOnly, isTrue);
+
+    requests.value = const ProductQuery(reportedWithin: Duration(days: 7));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.reportedWithin, const Duration(days: 7));
+    expect(find.text('Reported this week'), findsOneWidget);
+  });
+
   testWidgets('offers a way out when nothing matches', (tester) async {
     await open(tester);
     provider.found = [];
-    await tester.tap(find.text('In stock'));
+    await tester.ensureVisible(find.byKey(const ValueKey('filters')));
+    await tester.tap(find.byKey(const ValueKey('filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In stock').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show results'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing matches that yet'), findsOneWidget);
     await tester.tap(find.text('Clear search and filters'));
@@ -173,6 +324,9 @@ void main() {
         providers: [
           ChangeNotifierProvider(create: (_) => ProductProvider()),
           ChangeNotifierProvider(create: (_) => RequestProvider()),
+          ChangeNotifierProvider(
+            create: (_) => LocationProvider(locator: FakeLocator()),
+          ),
         ],
         child: const MaterialApp(home: SearchPage()),
       ),

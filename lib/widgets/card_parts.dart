@@ -6,6 +6,7 @@ import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 import 'package:whats_in_store_app/utils/dates.dart';
+import 'package:whats_in_store_app/utils/geo.dart';
 
 // Pieces shared by the product cards on the browse page and the stock check
 // requests on the home page, so the two always look alike.
@@ -73,20 +74,52 @@ class StoreName extends StatelessWidget {
   );
 }
 
-/// The store, and how long ago its stock was last reported.
+/// The store, with how far away it is at the right when that's known, else
+/// how long ago its stock was last reported.
 class StoreLine extends StatelessWidget {
   final ProductListing listing;
   final DateTime? reportedAt;
+  final double? distanceKm;
 
-  const StoreLine(this.listing, {required this.reportedAt, super.key});
+  const StoreLine(
+    this.listing, {
+    required this.reportedAt,
+    this.distanceKm,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) => SplitLine(
     left: StoreName(listing),
     right:
-        reportedAt == null
+        distanceKm != null
+            ? Distance(distanceKm!)
+            : reportedAt == null
             ? null
             : Text(timeAgo(reportedAt!), style: cardMuted),
+  );
+}
+
+/// "8.9 km" with a pin.
+class Distance extends StatelessWidget {
+  final double km;
+
+  const Distance(this.km, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 2,
+    children: [
+      const Icon(Icons.location_on, size: 15, color: AppColors.primary),
+      Text(
+        formatDistance(km),
+        style: cardMuted.copyWith(
+          color: AppColors.ink,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
   );
 }
 

@@ -17,6 +17,14 @@ class Env {
 
   static const photosBucket = 'photos';
 
+  /// Map tiles. OpenStreetMap's own servers are fine for development but not
+  /// for a released app (see the roadmap's "Before going live"); switch with
+  ///   --dart-define=MAP_TILES_URL=https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=...
+  static const mapTilesUrl = String.fromEnvironment(
+    'MAP_TILES_URL',
+    defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  );
+
   /// Public URL for a file in the photos bucket, or null when there's no photo.
   static String? photoUrl(String? path) {
     if (path == null || path.isEmpty) return null;

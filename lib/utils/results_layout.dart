@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// How search results are shown.
-enum ResultsLayout { list, grid }
+enum ResultsLayout { list, grid, map }
 
 /// The layout this person last picked, remembered on the device.
 final resultsLayout = ResultsLayoutChoice();

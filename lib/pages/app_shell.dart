@@ -1,16 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:whats_in_store_app/controllers/auth_controller.dart';
+import 'package:whats_in_store_app/controllers/product_controller.dart';
 import 'package:whats_in_store_app/pages/create_product.dart';
 import 'package:whats_in_store_app/pages/home_page.dart';
 import 'package:whats_in_store_app/pages/profile_page.dart';
+import 'package:whats_in_store_app/pages/requests_page.dart';
 import 'package:whats_in_store_app/pages/search_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/providers/request_provider.dart';
 import 'package:whats_in_store_app/providers/user_provider.dart';
 import 'package:whats_in_store_app/theme.dart';
 
-enum AppTab { home, browse, profile }
+enum AppTab { home, browse, requests, profile }
 
 /// The signed-in app: Home, Browse and Profile tabs, with a button in the
 /// middle of the bar for adding a product. Loads the person's profile and
@@ -30,6 +34,9 @@ class _AppShellState extends State<AppShell> {
 
   /// Tabs are built the first time they're opened, then kept as they were.
   late final Set<AppTab> _opened = {_tab};
+
+  /// A search for Browse to run, from Home's "near you" counts.
+  final _browse = ValueNotifier<ProductQuery?>(null);
   bool isLoading = true;
   String? _loadError;
 
@@ -43,6 +50,7 @@ class _AppShellState extends State<AppShell> {
     final userProvider = context.read<UserProvider>();
     final requestProvider = context.read<RequestProvider>();
     try {
+      unawaited(requestProvider.loadSeen());
       await userProvider.setProfile();
       await requestProvider.fetchUserRequests(userProvider.userId!);
     } catch (e) {
@@ -51,7 +59,26 @@ class _AppShellState extends State<AppShell> {
     if (mounted) setState(() => isLoading = false);
   }
 
-  void _open(AppTab tab) => setState(() {
+  @override
+  void dispose() {
+    _browse.dispose();
+    super.dispose();
+  }
+
+  void _openBrowse(ProductQuery query) {
+    _browse.value = query;
+    _open(AppTab.browse);
+  }
+
+  void _open(AppTab tab) {
+    if (tab == AppTab.requests || _tab == AppTab.requests) {
+      // Looking at the list (or leaving it) counts as seeing the answers.
+      context.read<RequestProvider>().markSeen();
+    }
+    _show(tab);
+  }
+
+  void _show(AppTab tab) => setState(() {
     _tab = tab;
     _opened.add(tab);
   });
@@ -65,8 +92,13 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _page(AppTab tab) => switch (tab) {
-    AppTab.home => HomePage(onOpenProfile: () => _open(AppTab.profile)),
-    AppTab.browse => const SearchPage(showAddButton: false),
+    AppTab.home => HomePage(
+      onOpenProfile: () => _open(AppTab.profile),
+      onBrowse: _openBrowse,
+      onOpenRequests: () => _open(AppTab.requests),
+    ),
+    AppTab.requests => const RequestsPage(),
+    AppTab.browse => SearchPage(showAddButton: false, requests: _browse),
     AppTab.profile => const ProfilePage(),
   };
 
@@ -108,13 +140,16 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
-    // The bar's slots: Home, Browse, Add (an action, not a tab), Profile.
+    // The bar's slots: Home, Browse, Add (an action, not a tab), Requests,
+    // Profile.
     const addSlot = 2;
     final selected = switch (_tab) {
       AppTab.home => 0,
       AppTab.browse => 1,
-      AppTab.profile => 3,
+      AppTab.requests => 3,
+      AppTab.profile => 4,
     };
+    final answers = context.watch<RequestProvider>().unseenAnswers;
 
     // Back on another tab returns to Home before leaving the app.
     return PopScope(
@@ -141,6 +176,7 @@ class _AppShellState extends State<AppShell> {
                   0 => _open(AppTab.home),
                   1 => _open(AppTab.browse),
                   addSlot => _addProduct(),
+                  3 => _open(AppTab.requests),
                   _ => _open(AppTab.profile),
                 },
             destinations: [
@@ -167,6 +203,20 @@ class _AppShellState extends State<AppShell> {
                   child: const Icon(Icons.add_rounded, color: AppColors.ink),
                 ),
                 label: 'Add',
+              ),
+              NavigationDestination(
+                tooltip:
+                    answers == 0
+                        ? 'Requests'
+                        : 'Requests, $answers new ${answers == 1 ? 'answer' : 'answers'}',
+                icon: Badge(
+                  isLabelVisible: answers > 0,
+                  backgroundColor: AppColors.availability,
+                  textColor: AppColors.ink,
+                  label: Text('$answers'),
+                  child: const Icon(Icons.query_stats),
+                ),
+                label: 'Requests',
               ),
               const NavigationDestination(
                 icon: Icon(Icons.person_outline_rounded),

@@ -75,7 +75,9 @@ can only post for their store, etc.).
 
 - [ ] Import Edmonton stores from OpenStreetMap (Overpass, one-time; ODbL attribution)
 - [ ] "Add a missing store" with map pin; duplicate-store detection
-- [ ] Browse by store / category / near me on a map (MapTiler free tier or self-hosted PMTiles)
+- [x] Near me: search by your location or a city, distances, nearest first, and a map of
+      stores (tiles: see "Before going live")
+- [ ] Browse by store / category
 - [ ] Finds & stock reports with photos (client-side compressed to ~200KB), freshness,
       "still there" / "gone" confirmations
 - [ ] Barcode scanning (`mobile_scanner`) → autofill from Open Food Facts family; manual entry
@@ -124,6 +126,10 @@ can only post for their store, etc.).
 
 ## Before going live
 
+- [ ] **Map tiles.** The map uses OpenStreetMap's own tile servers, which are fine for testing
+  but not allowed for a released app. Create a free MapTiler account and build with
+  `--dart-define=MAP_TILES_URL=https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=...`
+  (see `lib/config/env.dart`). Keep the "OpenStreetMap contributors" credit.
 - [ ] **Custom email (SMTP) for Supabase Auth.** Supabase's built-in sender only delivers to
   project team members, a couple of emails an hour, and locks the email templates. Connect a
   provider (e.g. Resend's free tier, which needs a domain we own) under Authentication → Emails →

@@ -12,9 +12,13 @@ class ProductTile extends StatelessWidget {
   /// Whether the signed-in user is waiting for a stock check here.
   final bool requestedByMe;
 
+  /// How far away the store is, when the person's location is known.
+  final double? distanceKm;
+
   const ProductTile({
     required this.listing,
     this.requestedByMe = false,
+    this.distanceKm,
     super.key,
   });
 
@@ -48,12 +52,28 @@ class ProductTile extends StatelessWidget {
                         RequestedBadge(mine: requestedByMe),
                     ],
                   ),
-                  StoreLine(listing, reportedAt: listing.reportedAt),
+                  StoreLine(
+                    listing,
+                    reportedAt: listing.reportedAt,
+                    distanceKm: distanceKm,
+                  ),
                   StockAndPrice(
                     stock: StockPill.listing(listing),
                     price: listing.priceLabel,
                   ),
-                  if (detail.isNotEmpty) OneLine(detail, style: cardMuted),
+                  // With the distance up top, the report time moves down here.
+                  if (detail.isNotEmpty ||
+                      (distanceKm != null && listing.reportedAt != null))
+                    SplitLine(
+                      left: OneLine(detail, style: cardMuted),
+                      right:
+                          distanceKm != null && listing.reportedAt != null
+                              ? Text(
+                                timeAgo(listing.reportedAt!),
+                                style: cardMuted,
+                              )
+                              : null,
+                    ),
                 ],
               ),
             ),
@@ -71,9 +91,13 @@ class ProductGridTile extends StatelessWidget {
   /// Whether the signed-in user is waiting for a stock check here.
   final bool requestedByMe;
 
+  /// How far away the store is, when the person's location is known.
+  final double? distanceKm;
+
   const ProductGridTile({
     required this.listing,
     this.requestedByMe = false,
+    this.distanceKm,
     super.key,
   });
 
@@ -123,8 +147,19 @@ class ProductGridTile extends StatelessWidget {
                       StoreName(listing),
                       if (listing.priceLabel case final price?)
                         OneLine(price, style: cardBold(15)),
-                      if (listing.reportedAt case final at?)
-                        OneLine(timeAgo(at), style: cardMuted),
+                      if (distanceKm != null || listing.reportedAt != null)
+                        Row(
+                          children: [
+                            if (distanceKm case final km?) Distance(km),
+                            if (distanceKm != null &&
+                                listing.reportedAt != null)
+                              const Text(' · ', style: cardMuted),
+                            if (listing.reportedAt case final at?)
+                              Flexible(
+                                child: OneLine(timeAgo(at), style: cardMuted),
+                              ),
+                          ],
+                        ),
                     ],
                   ),
                 ),

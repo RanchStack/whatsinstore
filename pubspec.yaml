@@ -14,6 +14,9 @@ dependencies:
   path_provider: ^2.1.5
   supabase_flutter: ^2.18.3
   shared_preferences: ^2.5.6
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  geolocator: ^14.2.0
 
 dev_dependencies:
   flutter_test:
@@ -24,6 +27,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    # Canadian places for the location search (GeoNames, CC BY 4.0).
+    - assets/data/ca_places.json
 
   # Nunito: the app and wordmark font. Roboto: spaced capitals for taglines
   # and small labels (AppText.caps). Both SIL Open Font License, see

@@ -6,6 +6,7 @@ import 'package:whats_in_store_app/models/store.dart';
 import 'package:whats_in_store_app/pages/product_page.dart';
 import 'package:whats_in_store_app/providers/product_provider.dart';
 import 'package:whats_in_store_app/utils/text.dart';
+import 'package:whats_in_store_app/widgets/category_field.dart';
 import 'package:whats_in_store_app/widgets/options_editor.dart';
 import 'package:whats_in_store_app/widgets/photo_button.dart';
 import 'package:whats_in_store_app/widgets/stock_fields.dart';
@@ -25,6 +26,7 @@ class _ProductFormState extends State<ProductForm> {
   final _name = TextEditingController();
   final _brand = TextEditingController();
   final _description = TextEditingController();
+  final _category = TextEditingController();
   final _barcode = TextEditingController();
   final _options = OptionsController();
   final _stock = StockFieldsController();
@@ -39,6 +41,7 @@ class _ProductFormState extends State<ProductForm> {
     _name.dispose();
     _brand.dispose();
     _description.dispose();
+    _category.dispose();
     _barcode.dispose();
     _options.dispose();
     _stock.dispose();
@@ -58,6 +61,7 @@ class _ProductFormState extends State<ProductForm> {
           name: cleanText(_name.text),
           brand: nullIfEmpty(_brand.text),
           description: nullIfEmpty(_description.text),
+          category: nullIfEmpty(_category.text),
         ),
         storeId: _store!.id,
         options: _options.options,
@@ -121,6 +125,7 @@ class _ProductFormState extends State<ProductForm> {
               controller: _brand,
               decoration: const InputDecoration(labelText: 'Brand'),
             ),
+            CategoryField(controller: _category),
             TextFormField(
               key: const ValueKey('description'),
               controller: _description,
