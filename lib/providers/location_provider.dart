@@ -58,7 +58,10 @@ class DeviceLocator implements Locator {
 }
 
 class LocationProvider extends ChangeNotifier {
-  static const radiusChoices = [2.0, 5.0, 10.0, 25.0, 50.0];
+  /// The distance slider's stops: fine steps nearby, big ones further out.
+  static const radiusStops = [
+    1.0, 2.0, 5.0, 10.0, 15.0, 20.0, 25.0, 50.0, 75.0, 100.0, //
+  ];
 
   /// A city starts out covering its suburbs too.
   static const defaultCityRadiusKm = 25.0;

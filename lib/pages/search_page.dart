@@ -432,19 +432,7 @@ class _SearchPageState extends State<SearchPage> {
                             : 'Distance from you',
                         style: text.titleSmall,
                       ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final km in LocationProvider.radiusChoices)
-                            ChoiceChip(
-                              label: Text('Within ${formatDistance(km)}'),
-                              selected: location.radiusKm == km,
-                              onSelected: (_) => location.setRadius(km),
-                            ),
-                        ],
-                      ),
+                      DistanceSlider(location),
                     ],
                     const SizedBox(height: 20),
                     // Side by side, or stacked when the text is large.

@@ -27,6 +27,7 @@ void main() {
     test('formats distances for people', () {
       expect(formatDistance(0.34), '350 m');
       expect(formatDistance(1.23), '1.2 km');
+      expect(formatDistance(5), '5 km');
       expect(formatDistance(14.4), '14 km');
     });
   });
@@ -118,13 +119,22 @@ void main() {
       await tester.tap(find.text('My current location'));
       await tester.pumpAndSettle();
       expect(find.text('How far from you'), findsOneWidget);
-      await tester.tap(find.text('5.0 km'));
-      await tester.pumpAndSettle();
       final provider = Provider.of<LocationProvider>(
         tester.element(find.byType(LocationSheet)),
         listen: false,
       );
+      expect(find.text('Within 10 km'), findsOneWidget);
+
+      // Dragging shows the distance but doesn't search until let go.
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      slider.onChanged!(2);
+      await tester.pump();
+      expect(find.text('Within 5 km'), findsOneWidget);
+      expect(provider.radiusKm, 10);
+      slider.onChangeEnd!(2);
+      await tester.pumpAndSettle();
       expect(provider.radiusKm, 5);
+      expect(find.text('Within 5 km'), findsOneWidget);
     });
 
     testWidgets('when location is blocked it points to Settings', (

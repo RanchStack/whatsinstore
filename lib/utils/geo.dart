@@ -59,9 +59,14 @@ class Area {
   int get hashCode => Object.hash(centre, radiusKm);
 }
 
-/// "350 m", "1.2 km", "14 km".
+/// "350 m", "1.2 km", "5 km", "14 km".
 String formatDistance(double km) {
   if (km < 1) return '${(km * 1000 / 50).round() * 50} m';
-  if (km < 10) return '${km.toStringAsFixed(1)} km';
+  if (km < 10) {
+    final rounded = (km * 10).round() / 10;
+    return rounded == rounded.roundToDouble()
+        ? '${rounded.round()} km'
+        : '${rounded.toStringAsFixed(1)} km';
+  }
   return '${km.round()} km';
 }

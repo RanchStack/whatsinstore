@@ -345,19 +345,8 @@ class _HowFar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('How far $from', style: text.titleSmall),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final km in LocationProvider.radiusChoices)
-                ChoiceChip(
-                  label: Text(formatDistance(km)),
-                  selected: location.radiusKm == km,
-                  onSelected: (_) => location.setRadius(km),
-                ),
-            ],
-          ),
+          const SizedBox(height: 2),
+          DistanceSlider(location),
           const SizedBox(height: 12),
           ElevatedButton(
             onPressed: () => Navigator.pop(context),
@@ -365,6 +354,77 @@ class _HowFar extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// How far to search, as a slider that snaps to [LocationProvider.radiusStops].
+/// Searches again only when the person lets go.
+class DistanceSlider extends StatefulWidget {
+  final LocationProvider location;
+
+  const DistanceSlider(this.location, {super.key});
+
+  @override
+  State<DistanceSlider> createState() => _DistanceSliderState();
+}
+
+class _DistanceSliderState extends State<DistanceSlider> {
+  static const _stops = LocationProvider.radiusStops;
+
+  /// The stop being dragged to; null when not dragging.
+  int? _dragging;
+
+  /// The stop nearest the saved distance.
+  int get _saved {
+    final km = widget.location.radiusKm;
+    var best = 0;
+    for (var i = 1; i < _stops.length; i++) {
+      if ((_stops[i] - km).abs() < (_stops[best] - km).abs()) best = i;
+    }
+    return best;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final index = _dragging ?? _saved;
+    final label = 'Within ${formatDistance(_stops[index])}';
+    const ends = TextStyle(fontSize: 12, color: AppColors.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: AppColors.primary,
+          ),
+        ),
+        Slider(
+          value: index.toDouble(),
+          max: (_stops.length - 1).toDouble(),
+          divisions: _stops.length - 1,
+          label: label,
+          semanticFormatterCallback:
+              (v) => 'Within ${formatDistance(_stops[v.round()])}',
+          onChanged: (v) => setState(() => _dragging = v.round()),
+          onChangeEnd: (v) {
+            widget.location.setRadius(_stops[v.round()]);
+            setState(() => _dragging = null);
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(formatDistance(_stops.first), style: ends),
+              Text(formatDistance(_stops.last), style: ends),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
