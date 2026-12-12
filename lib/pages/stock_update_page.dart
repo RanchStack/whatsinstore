@@ -11,6 +11,7 @@ import 'package:whats_in_store_app/utils/dates.dart';
 import 'package:whats_in_store_app/utils/options.dart';
 import 'package:whats_in_store_app/utils/text.dart';
 import 'package:whats_in_store_app/widgets/add_variant_dialog.dart';
+import 'package:whats_in_store_app/widgets/category_field.dart';
 import 'package:whats_in_store_app/widgets/options_editor.dart';
 import 'package:whats_in_store_app/widgets/photo_button.dart';
 import 'package:whats_in_store_app/widgets/stock_fields.dart';
@@ -32,6 +33,7 @@ class _StockUpdatePageState extends State<StockUpdatePage> {
   final _name = TextEditingController();
   final _brand = TextEditingController();
   final _description = TextEditingController();
+  final _category = TextEditingController();
   final _barcode = TextEditingController();
   final _stock = StockFieldsController();
   OptionsController _options = OptionsController();
@@ -57,6 +59,7 @@ class _StockUpdatePageState extends State<StockUpdatePage> {
     _name.text = listing.name;
     _brand.text = listing.brand ?? '';
     _description.text = listing.description ?? '';
+    _category.text = listing.category ?? '';
     final selected = provider.selectedVariant;
     if (selected != null) _selectVariant(selected);
 
@@ -73,6 +76,7 @@ class _StockUpdatePageState extends State<StockUpdatePage> {
     _name.dispose();
     _brand.dispose();
     _description.dispose();
+    _category.dispose();
     _barcode.dispose();
     _stock.dispose();
     _options.dispose();
@@ -123,12 +127,14 @@ class _StockUpdatePageState extends State<StockUpdatePage> {
       name: cleanText(_name.text),
       brand: nullIfEmpty(_brand.text),
       description: nullIfEmpty(_description.text),
+      category: nullIfEmpty(_category.text),
     );
     return {
       if (input.name != listing.name) 'name': input.name,
       if (input.brand != listing.brand) 'brand': input.brand,
       if (input.description != listing.description)
         'description': input.description,
+      if (input.category != listing.category) 'category': input.category,
     };
   }
 
@@ -191,6 +197,7 @@ class _StockUpdatePageState extends State<StockUpdatePage> {
                 name: cleanText(_name.text),
                 brand: nullIfEmpty(_brand.text),
                 description: nullIfEmpty(_description.text),
+                category: nullIfEmpty(_category.text),
               ),
             );
           }
@@ -348,6 +355,7 @@ class _StockUpdatePageState extends State<StockUpdatePage> {
                               labelText: 'Brand',
                             ),
                           ),
+                          CategoryField(controller: _category),
                           TextFormField(
                             key: const ValueKey('description'),
                             controller: _description,

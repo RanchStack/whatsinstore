@@ -63,6 +63,9 @@ class ProductProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The categories products have, for the Filters sheet.
+  Future<List<String>> categories() => _controller.categories();
+
   /// How many products match [query] (up to 100), without changing the
   /// results on screen. For Home's "near you" counts.
   Future<int> count(ProductQuery query) async =>

@@ -97,28 +97,7 @@ class _LocationSheetState extends State<LocationSheet> {
             ),
             if (location.problem case final problem?)
               _Problem(problem, onOpenSettings: location.openSettings),
-            if (device && location.point != null) ...[
-              const SizedBox(height: 12),
-              Text('How far', style: text.titleSmall),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final km in LocationProvider.radiusChoices)
-                    ChoiceChip(
-                      label: Text(formatDistance(km)),
-                      selected: location.radiusKm == km,
-                      onSelected: (_) => location.setRadius(km),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Done'),
-              ),
-            ],
+            if (device && location.point != null) _HowFar(location),
             const SizedBox(height: 20),
             Text('Or choose a city', style: text.titleSmall),
             const SizedBox(height: 6),
@@ -155,8 +134,10 @@ class _LocationSheetState extends State<LocationSheet> {
                         selected:
                             location.mode == LocationMode.city &&
                             location.cityName == city.name,
-                        onTap: () => _choose(() => location.useCity(city)),
+                        // Stays open so they can pick how far around it.
+                        onTap: () => location.useCity(city),
                       ),
+                    if (location.mode == LocationMode.city) _HowFar(location),
                   ],
                 );
               },
@@ -247,6 +228,49 @@ class _Problem extends StatelessWidget {
               onPressed: onOpenSettings,
               child: const Text('Open Settings'),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How far to search, from the phone or the city, and Done.
+class _HowFar extends StatelessWidget {
+  final LocationProvider location;
+
+  const _HowFar(this.location);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final from =
+        location.mode == LocationMode.city
+            ? 'from ${location.cityName}'
+            : 'from you';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('How far $from', style: text.titleSmall),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final km in LocationProvider.radiusChoices)
+                ChoiceChip(
+                  label: Text(formatDistance(km)),
+                  selected: location.radiusKm == km,
+                  onSelected: (_) => location.setRadius(km),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
         ],
       ),
     );

@@ -58,3 +58,28 @@ Map<String, String> parseOptions(Object? value) {
 
 bool sameOptions(Map<String, String> a, Map<String, String> b) =>
     a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
+/// Suggested product categories; people can type their own.
+const suggestedCategories = [
+  'Baby',
+  'Bakery',
+  'Books',
+  'Clothing',
+  'Dairy & eggs',
+  'Deli',
+  'Drinks',
+  'Electronics',
+  'Frozen',
+  'Furniture',
+  'Grocery',
+  'Hardware',
+  'Health & beauty',
+  'Home',
+  'Household',
+  'Meat & seafood',
+  'Pets',
+  'Produce',
+  'Seasonal',
+  'Snacks',
+  'Toys',
+];

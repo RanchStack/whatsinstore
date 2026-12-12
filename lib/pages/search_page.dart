@@ -215,7 +215,24 @@ class _SearchPageState extends State<SearchPage> {
         'Reported today',
         () => _query.copyWith(reportedWithin: () => null),
       ),
+    if (_query.maxPrice case final max?)
+      _Filter(
+        'Under \$${max.toStringAsFixed(0)}',
+        () => _query.copyWith(maxPrice: () => null),
+      ),
+    for (final category in _query.categories)
+      _Filter(
+        category,
+        () => _query.copyWith(
+          categories: {..._query.categories}..remove(category),
+        ),
+      ),
   ];
+
+  static const _priceLimits = [10.0, 25.0, 50.0, 100.0];
+
+  /// Loaded once, the first time Filters opens.
+  Future<List<String>>? _categories;
 
   Widget _filters() {
     final active = _active;
@@ -244,7 +261,7 @@ class _SearchPageState extends State<SearchPage> {
                       ],
                   child: Chip(
                     avatar: const Icon(Icons.swap_vert, color: AppColors.ink),
-                    label: Text(_query.sort.label),
+                    label: Text('Sort: ${_query.sort.label}'),
                   ),
                 ),
                 ActionChip(
@@ -284,6 +301,7 @@ class _SearchPageState extends State<SearchPage> {
 
   void _openFilters() => showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: AppColors.canvas,
     builder:
@@ -296,8 +314,9 @@ class _SearchPageState extends State<SearchPage> {
 
             final location = sheetContext.watch<LocationProvider>();
             final text = Theme.of(sheetContext).textTheme;
+            _categories ??= context.read<ProductProvider>().categories();
             return SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -336,10 +355,83 @@ class _SearchPageState extends State<SearchPage> {
                         ),
                       ],
                     ),
-                    if (location.mode == LocationMode.device &&
-                        location.point != null) ...[
+                    const SizedBox(height: 18),
+                    Text('Price', style: text.titleSmall),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final max in _priceLimits)
+                          ChoiceChip(
+                            label: Text('Under \$${max.toStringAsFixed(0)}'),
+                            selected: _query.maxPrice == max,
+                            onSelected:
+                                (on) => set(
+                                  _query.copyWith(
+                                    maxPrice: () => on ? max : null,
+                                  ),
+                                ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Text('Category', style: text.titleSmall),
+                    const SizedBox(height: 6),
+                    FutureBuilder(
+                      future: _categories,
+                      builder: (context, snap) {
+                        final categories =
+                            {...?snap.data, ..._query.categories}.toList()
+                              ..sort();
+                        if (snap.connectionState != ConnectionState.done &&
+                            categories.isEmpty) {
+                          return const LinearProgressIndicator();
+                        }
+                        if (categories.isEmpty) {
+                          return Text(
+                            snap.hasError
+                                ? "Couldn't load categories."
+                                : 'No categories yet.',
+                            style: text.bodyMedium?.copyWith(
+                              color: AppColors.muted,
+                            ),
+                          );
+                        }
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final category in categories)
+                              FilterChip(
+                                label: Text(category),
+                                selected: _query.categories.contains(category),
+                                onSelected:
+                                    (on) => set(
+                                      _query.copyWith(
+                                        categories:
+                                            on
+                                                ? {
+                                                  ..._query.categories,
+                                                  category,
+                                                }
+                                                : ({..._query.categories}
+                                                  ..remove(category)),
+                                      ),
+                                    ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    if (location.area != null) ...[
                       const SizedBox(height: 18),
-                      Text('Distance', style: text.titleSmall),
+                      Text(
+                        location.mode == LocationMode.city
+                            ? 'Distance from ${location.cityName}'
+                            : 'Distance from you',
+                        style: text.titleSmall,
+                      ),
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 8,

@@ -55,16 +55,21 @@ void main() {
       expect(provider.area, isNull);
     });
 
-    test('a city covers 25 km and is remembered', () async {
+    test('a city starts at 25 km, can change, and is remembered', () async {
       final provider = LocationProvider(locator: FakeLocator());
       await provider.useCity(edmonton);
-      expect(provider.label, 'Near Edmonton');
+      expect(provider.label, 'Edmonton · 25 km');
       expect(provider.area, Area(edmonton.centre, 25));
+
+      // A city has its own distance, separate from the phone's.
+      await provider.setRadius(10);
+      expect(provider.area, Area(edmonton.centre, 10));
 
       final locator = FakeLocator();
       final next = LocationProvider(locator: locator);
       await next.load();
       expect(next.cityName, 'Edmonton');
+      expect(next.radiusKm, 10);
       expect(locator.asked, 0, reason: 'a city never asks for permission');
     });
   });
@@ -112,7 +117,7 @@ void main() {
       expect(find.text('Edmonton'), findsOneWidget);
       await tester.tap(find.text('My current location'));
       await tester.pumpAndSettle();
-      expect(find.text('How far'), findsOneWidget);
+      expect(find.text('How far from you'), findsOneWidget);
       await tester.tap(find.text('5.0 km'));
       await tester.pumpAndSettle();
       final provider = Provider.of<LocationProvider>(

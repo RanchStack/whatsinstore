@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:camera/camera.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:whats_in_store_app/config/env.dart';
@@ -12,6 +13,8 @@ import 'package:whats_in_store_app/utils/text.dart';
 enum SearchSort {
   lastUpdated('Newest'),
   nearest('Nearest'),
+  priceLow('Lowest price'),
+  priceHigh('Highest price'),
   name('A–Z'),
   mostRequested('Most requested');
 
@@ -35,6 +38,12 @@ class ProductQuery {
   /// Only products reported this recently.
   final Duration? reportedWithin;
 
+  /// Only these categories (any of them); empty means all.
+  final Set<String> categories;
+
+  /// Only products whose lowest price is at most this.
+  final double? maxPrice;
+
   const ProductQuery({
     this.term = '',
     this.inStockOnly = false,
@@ -42,6 +51,8 @@ class ProductQuery {
     this.sort = SearchSort.lastUpdated,
     this.area,
     this.reportedWithin,
+    this.categories = const {},
+    this.maxPrice,
   });
 
   ProductQuery copyWith({
@@ -51,6 +62,8 @@ class ProductQuery {
     SearchSort? sort,
     Area? Function()? area,
     Duration? Function()? reportedWithin,
+    Set<String>? categories,
+    double? Function()? maxPrice,
   }) => ProductQuery(
     term: term ?? this.term,
     inStockOnly: inStockOnly ?? this.inStockOnly,
@@ -59,6 +72,8 @@ class ProductQuery {
     area: area == null ? this.area : area(),
     reportedWithin:
         reportedWithin == null ? this.reportedWithin : reportedWithin(),
+    categories: categories ?? this.categories,
+    maxPrice: maxPrice == null ? this.maxPrice : maxPrice(),
   );
 
   /// Whether anything narrows the results (the order doesn't).
@@ -66,7 +81,9 @@ class ProductQuery {
       cleanText(term).isNotEmpty ||
       inStockOnly ||
       requestedOnly ||
-      reportedWithin != null;
+      reportedWithin != null ||
+      categories.isNotEmpty ||
+      maxPrice != null;
 
   @override
   bool operator ==(Object other) =>
@@ -76,11 +93,21 @@ class ProductQuery {
       other.requestedOnly == requestedOnly &&
       other.sort == sort &&
       other.area == area &&
-      other.reportedWithin == reportedWithin;
+      other.reportedWithin == reportedWithin &&
+      setEquals(other.categories, categories) &&
+      other.maxPrice == maxPrice;
 
   @override
-  int get hashCode =>
-      Object.hash(term, inStockOnly, requestedOnly, sort, area, reportedWithin);
+  int get hashCode => Object.hash(
+    term,
+    inStockOnly,
+    requestedOnly,
+    sort,
+    area,
+    reportedWithin,
+    Object.hashAllUnordered(categories),
+    maxPrice,
+  );
 }
 
 /// A save the database refused because it would duplicate something.
@@ -155,6 +182,7 @@ class ProductController {
           'p_store_id': storeId,
           'p_brand': product.brand,
           'p_description': product.description,
+          'p_category': product.category,
           'p_image_path': photoPath,
           'p_options': options,
           'p_barcode': barcode,
@@ -369,6 +397,24 @@ class ProductController {
     return sortVariants(rows.map(VariantListing.fromMap).toList());
   }
 
+  /// The categories products have, A–Z.
+  Future<List<String>> categories() async {
+    final rows = await supabase
+        .from('products')
+        .select('category')
+        .not('category', 'is', null)
+        .isFilter('deleted_at', null)
+        .limit(2000);
+    final names = {
+      for (final row in rows)
+        if ((row['category'] as String?)?.trim() case final c?
+            when c.isNotEmpty)
+          c,
+    };
+    return names.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
   Future<List<ProductListing>> search(ProductQuery search) async {
     final term = cleanText(search.term);
     var query = supabase.from('product_listings').select();
@@ -384,6 +430,10 @@ class ProductController {
     }
     if (search.inStockOnly) query = query.gt('in_stock_count', 0);
     if (search.requestedOnly) query = query.gt('open_requests', 0);
+    if (search.categories.isNotEmpty) {
+      query = query.inFilter('category', search.categories.toList());
+    }
+    if (search.maxPrice case final max?) query = query.lte('min_price', max);
     if (search.reportedWithin case final within?) {
       final since = DateTime.now().toUtc().subtract(within).toIso8601String();
       query = query.gte('reported_at', since);
@@ -401,6 +451,16 @@ class ProductController {
 
     final rows = await switch (search.sort) {
       SearchSort.name => query.order('name', ascending: true),
+      SearchSort.priceLow => query.order(
+        'min_price',
+        ascending: true,
+        nullsFirst: false,
+      ),
+      SearchSort.priceHigh => query.order(
+        'min_price',
+        ascending: false,
+        nullsFirst: false,
+      ),
       SearchSort.lastUpdated ||
       SearchSort.nearest => query.order('last_updated', ascending: false),
       SearchSort.mostRequested => query

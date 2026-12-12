@@ -39,6 +39,9 @@ class _FakeProvider extends ProductProvider {
     searches.add(query);
     notifyListeners();
   }
+
+  @override
+  Future<List<String>> categories() async => ['Bakery', 'Toys'];
 }
 
 void main() {
@@ -117,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Filters · 2'), findsOneWidget);
 
-    await tester.tap(find.text('Newest'));
+    await tester.tap(find.text('Sort: Newest'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Most requested'));
     await tester.pumpAndSettle();
@@ -189,8 +192,8 @@ void main() {
     expect(find.text('Within 10 km'), findsOneWidget);
     expect(find.text('150 m'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Newest'));
-    await tester.tap(find.text('Newest'));
+    await tester.ensureVisible(find.text('Sort: Newest'));
+    await tester.tap(find.text('Sort: Newest'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nearest'));
     await tester.pumpAndSettle();
@@ -208,10 +211,39 @@ void main() {
     expect(provider.searches.last.sort, SearchSort.lastUpdated);
   });
 
+  testWidgets('price, category and sorting by price', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Sort: Newest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lowest price'));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.sort, SearchSort.priceLow);
+    expect(find.text('Sort: Lowest price'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('filters')));
+    await tester.tap(find.byKey(const ValueKey('filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Under \$25'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toys'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show results'));
+    await tester.pumpAndSettle();
+
+    final last = provider.searches.last;
+    expect(last.maxPrice, 25.0);
+    expect(last.categories, {'Toys'});
+    expect(find.text('Filters · 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove Toys'));
+    await tester.pumpAndSettle();
+    expect(provider.searches.last.categories, isEmpty);
+    expect(provider.searches.last.maxPrice, 25.0);
+  });
+
   testWidgets('Nearest is only offered with a place', (tester) async {
     await open(tester);
-    await tester.ensureVisible(find.text('Newest'));
-    await tester.tap(find.text('Newest'));
+    await tester.ensureVisible(find.text('Sort: Newest'));
+    await tester.tap(find.text('Sort: Newest'));
     await tester.pumpAndSettle();
     expect(find.text('Nearest'), findsNothing);
   });

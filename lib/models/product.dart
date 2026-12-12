@@ -5,13 +5,20 @@ class ProductInput {
   final String name;
   final String? brand;
   final String? description;
+  final String? category;
 
-  const ProductInput({required this.name, this.brand, this.description});
+  const ProductInput({
+    required this.name,
+    this.brand,
+    this.description,
+    this.category,
+  });
 
   Map<String, dynamic> toMap() => {
     'name': name,
     'brand': brand,
     'description': description,
+    'category': category,
   };
 }
 

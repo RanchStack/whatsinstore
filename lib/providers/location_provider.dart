@@ -60,8 +60,8 @@ class DeviceLocator implements Locator {
 class LocationProvider extends ChangeNotifier {
   static const radiusChoices = [2.0, 5.0, 10.0, 25.0, 50.0];
 
-  /// A city covers its suburbs too.
-  static const cityRadiusKm = 25.0;
+  /// A city starts out covering its suburbs too.
+  static const defaultCityRadiusKm = 25.0;
 
   final Locator _locator;
 
@@ -72,6 +72,7 @@ class LocationProvider extends ChangeNotifier {
   GeoPoint? _point;
   String? _cityName;
   double _radiusKm = 10;
+  double _cityRadiusKm = defaultCityRadiusKm;
   bool _locating = false;
   LocationProblem? _problem;
 
@@ -79,7 +80,7 @@ class LocationProvider extends ChangeNotifier {
   bool get locating => _locating;
   LocationProblem? get problem => _problem;
   String? get cityName => _cityName;
-  double get radiusKm => _mode == LocationMode.city ? cityRadiusKm : _radiusKm;
+  double get radiusKm => _mode == LocationMode.city ? _cityRadiusKm : _radiusKm;
 
   /// The phone's position or the city's centre; null when searching anywhere.
   GeoPoint? get point => _mode == LocationMode.anywhere ? null : _point;
@@ -92,14 +93,16 @@ class LocationProvider extends ChangeNotifier {
     LocationMode.anywhere => 'Anywhere',
     LocationMode.device =>
       _point == null ? 'Finding you...' : 'Within ${formatDistance(_radiusKm)}',
-    LocationMode.city => 'Near ${_cityName ?? 'city'}',
+    LocationMode.city =>
+      '${_cityName ?? 'City'} · ${formatDistance(_cityRadiusKm)}',
   };
 
   static const _kMode = 'location_mode',
       _kCity = 'location_city',
       _kLat = 'location_city_lat',
       _kLng = 'location_city_lng',
-      _kRadius = 'location_radius_km';
+      _kRadius = 'location_radius_km',
+      _kCityRadius = 'location_city_radius_km';
 
   /// Restores the last choice. Doesn't ask for permission: if the phone's
   /// location was chosen before, permission was already given.
@@ -107,6 +110,7 @@ class LocationProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _radiusKm = prefs.getDouble(_kRadius) ?? _radiusKm;
+      _cityRadiusKm = prefs.getDouble(_kCityRadius) ?? _cityRadiusKm;
       switch (prefs.getString(_kMode)) {
         case 'device':
           _mode = LocationMode.device;
@@ -172,8 +176,13 @@ class LocationProvider extends ChangeNotifier {
     await _save();
   }
 
+  /// How far to search from the phone or the city, whichever is in use.
   Future<void> setRadius(double km) async {
-    _radiusKm = km;
+    if (_mode == LocationMode.city) {
+      _cityRadiusKm = km;
+    } else {
+      _radiusKm = km;
+    }
     notifyListeners();
     await _save();
   }
@@ -185,6 +194,7 @@ class LocationProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kMode, _mode.name);
       await prefs.setDouble(_kRadius, _radiusKm);
+      await prefs.setDouble(_kCityRadius, _cityRadiusKm);
       if (_mode == LocationMode.city && _point != null) {
         await prefs.setString(_kCity, _cityName ?? '');
         await prefs.setDouble(_kLat, _point!.lat);
