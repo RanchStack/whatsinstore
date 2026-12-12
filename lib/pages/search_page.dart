@@ -212,7 +212,7 @@ class _SearchPageState extends State<SearchPage> {
       _Filter('Requested', () => _query.copyWith(requestedOnly: false)),
     if (_query.reportedWithin != null)
       _Filter(
-        'Reported today',
+        'Reported this week',
         () => _query.copyWith(reportedWithin: () => null),
       ),
     if (_query.maxPrice case final max?)
@@ -343,13 +343,13 @@ class _SearchPageState extends State<SearchPage> {
                               (on) => set(_query.copyWith(requestedOnly: on)),
                         ),
                         FilterChip(
-                          label: const Text('Reported today'),
+                          label: const Text('Reported this week'),
                           selected: _query.reportedWithin != null,
                           onSelected:
                               (on) => set(
                                 _query.copyWith(
                                   reportedWithin:
-                                      () => on ? const Duration(days: 1) : null,
+                                      () => on ? ProductQuery.recent : null,
                                 ),
                               ),
                         ),

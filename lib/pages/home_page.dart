@@ -142,7 +142,7 @@ class _Header extends StatelessWidget {
 }
 
 /// What's happening around the person: open stock check requests, and
-/// stock reported today. Each opens Browse showing them.
+/// stock reported this week. Each opens Browse showing them.
 class _NearYou extends StatefulWidget {
   final ValueChanged<ProductQuery>? onBrowse;
 
@@ -157,7 +157,7 @@ class _NearYouState extends State<_NearYou> {
     requestedOnly: true,
     sort: SearchSort.mostRequested,
   );
-  static const _today = ProductQuery(reportedWithin: Duration(days: 1));
+  static const _recent = ProductQuery(reportedWithin: ProductQuery.recent);
 
   Area? _area;
   Future<(int, int)>? _counts;
@@ -176,7 +176,7 @@ class _NearYouState extends State<_NearYou> {
     final products = context.read<ProductProvider>();
     final counts = await Future.wait([
       products.count(_requested.copyWith(area: () => area)),
-      products.count(_today.copyWith(area: () => area)),
+      products.count(_recent.copyWith(area: () => area)),
     ]);
     return (counts[0], counts[1]);
   }
@@ -229,9 +229,9 @@ class _NearYouState extends State<_NearYou> {
                   icon: Icons.update,
                   color: AppColors.availability,
                   title: show(snap.data?.$2),
-                  subtitle: 'updates today',
+                  subtitle: 'updates this week',
                   big: true,
-                  onTap: () => widget.onBrowse?.call(_today),
+                  onTap: () => widget.onBrowse?.call(_recent),
                 ),
               ),
             ],

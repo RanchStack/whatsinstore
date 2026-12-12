@@ -118,7 +118,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('2 requests near you'), findsOneWidget);
-      expect(find.bySemanticsLabel('5 updates today'), findsOneWidget);
+      expect(find.bySemanticsLabel('5 updates this week'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('2 requests near you'));
       await tester.pumpAndSettle();

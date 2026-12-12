@@ -38,6 +38,9 @@ class ProductQuery {
   /// Only products reported this recently.
   final Duration? reportedWithin;
 
+  /// What "recent" means for updates: the last week.
+  static const recent = Duration(days: 7);
+
   /// Only these categories (any of them); empty means all.
   final Set<String> categories;
 

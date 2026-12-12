@@ -295,10 +295,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(provider.searches.single.requestedOnly, isTrue);
 
-    requests.value = const ProductQuery(reportedWithin: Duration(days: 1));
+    requests.value = const ProductQuery(reportedWithin: Duration(days: 7));
     await tester.pumpAndSettle();
-    expect(provider.searches.last.reportedWithin, const Duration(days: 1));
-    expect(find.text('Reported today'), findsOneWidget);
+    expect(provider.searches.last.reportedWithin, const Duration(days: 7));
+    expect(find.text('Reported this week'), findsOneWidget);
   });
 
   testWidgets('offers a way out when nothing matches', (tester) async {
